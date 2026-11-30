@@ -1,0 +1,20 @@
+# .github/CODEOWNERS  🔒  Quién debe aprobar los cambios de cada carpeta.
+# GitHub pide la aprobación del dueño cuando main tiene activado
+# "Require review from Code Owners" (Settings → Branches).
+#
+# La maestra revisa e integra TODOS los Pull Request (plan de trabajo, sección 13).
+# Regla: la última línea que coincide con un archivo es la que manda.
+
+# Todo el repositorio: la maestra
+*                               @anagtz77
+
+# Carpetas de cada equipo (también las revisa la maestra)
+/firmware/                      @anagtz77
+/app/modulos/rfid_api/          @anagtz77
+/app/modulos/rfid_panel/        @anagtz77
+/app/modulos/alertas/           @anagtz77
+/app/modulos/reportes/          @anagtz77
+
+# Login y usuarios: los programa otro grupo
+/app/modulos/login/             @anagtz77
+/app/modulos/usuarios/          @anagtz77
