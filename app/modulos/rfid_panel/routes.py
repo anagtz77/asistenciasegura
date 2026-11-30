@@ -1,4 +1,4 @@
-# app/modulos/rfid_panel/routes.py  —  Equipo E3: RFID Panel
+# app/modulos/rfid_panel/routes.py  —  Equipo E3: Panel de credenciales, monitor y préstamos
 # Este archivo es de E3. Solo E3 lo modifica.
 from flask import Blueprint, render_template
  

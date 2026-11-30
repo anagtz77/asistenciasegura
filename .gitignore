@@ -3,6 +3,7 @@
 .env
 *.pem
 secretos.h
+arduino_secrets.h
  
 # Entorno virtual de Python
 venv/

@@ -17,3 +17,10 @@ class Config:
     DB_SSL_CA = os.getenv("DB_SSL_CA", "")
  
     CLAVE_DISPOSITIVO = os.getenv("CLAVE_DISPOSITIVO", "")
+
+    # WhatsApp Cloud API (equipo E4). Sin token, el modo "simulado" escribe el mensaje en la terminal.
+    WHATSAPP_MODO = os.getenv("WHATSAPP_MODO", "simulado")          # simulado | texto | plantilla
+    WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "")
+    WHATSAPP_PHONE_ID = os.getenv("WHATSAPP_PHONE_ID", "")
+    WHATSAPP_PLANTILLA = os.getenv("WHATSAPP_PLANTILLA", "hello_world")
+    WHATSAPP_IDIOMA = os.getenv("WHATSAPP_IDIOMA", "en_US")

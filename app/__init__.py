@@ -1,4 +1,6 @@
 # app/__init__.py  🔒  Crea la aplicación y registra los 6 módulos (blueprints)
+# Equipos E1 a E5: carril (firmware/), rfid_api, rfid_panel, alertas y reportes.
+# login y usuarios los programa otro grupo.
 from flask import Flask, render_template, redirect, url_for, session, abort
  
 from .config import Config
@@ -12,12 +14,12 @@ def create_app():
     db.init_app(app)
  
     # Cada equipo registra aquí su blueprint (solo la maestra edita este archivo)
-    from .modulos.login.routes import bp as login_bp            # E1
+    from .modulos.login.routes import bp as login_bp            # otro grupo
     from .modulos.rfid_api.routes import bp as rfid_api_bp      # E2
     from .modulos.rfid_panel.routes import bp as rfid_panel_bp  # E3
     from .modulos.alertas.routes import bp as alertas_bp        # E4
     from .modulos.reportes.routes import bp as reportes_bp      # E5
-    from .modulos.usuarios.routes import bp as usuarios_bp      # E6
+    from .modulos.usuarios.routes import bp as usuarios_bp      # otro grupo
  
     app.register_blueprint(login_bp)
     app.register_blueprint(rfid_api_bp, url_prefix="/api")
@@ -42,7 +44,7 @@ def create_app():
             return {"app": "ok", "bd": "error", "detalle": str(error)}, 500
  
     # Atajo SOLO para desarrollo: entra con cualquier rol sin contraseña.
-    # Así los equipos prueban sus pantallas aunque E1 no haya terminado el login.
+    # Así los equipos prueban sus pantallas aunque el login (otro grupo) no esté listo.
     @app.route("/dev/entrar/<rol>")
     def dev_entrar(rol):
         if not app.config["MODO_DESARROLLO"]:

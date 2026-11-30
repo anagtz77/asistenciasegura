@@ -1,5 +1,5 @@
-# app/modulos/reportes/routes.py  —  Equipo E5: Reportes
-# Este archivo es de E5. Solo E5 lo modifica.
+# app/modulos/usuarios/routes.py  —  Usuarios y roles (lo programa el otro grupo)
+# Este archivo es del otro grupo. Los equipos E1 a E5 no lo modifican.
 from flask import Blueprint, render_template
  
 from app.comun.auth import rol_requerido

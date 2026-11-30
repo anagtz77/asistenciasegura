@@ -1,6 +1,6 @@
 # app/comun/auth.py  🔒  CONTRATO DE SESIÓN — todos los equipos lo usan
 #
-# Cuando alguien inicia sesión (lo programa E1), se guardan SIEMPRE estas 3 llaves:
+# Cuando alguien inicia sesión (lo programa el otro grupo), se guardan SIEMPRE estas 3 llaves:
 #     session["usuario_id"]  -> int  (usuario.usuario_id)
 #     session["rol"]         -> str  (exactamente uno de ROLES, igual que rol.nombre en la BD)
 #     session["nombre"]      -> str  (para mostrar en el encabezado)
