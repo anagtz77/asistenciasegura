@@ -1,9 +1,173 @@
 {% extends "base.html" %}
 {% block titulo %}Reportes{% endblock %}
+
+{% block estilos %}
+<style>
+  .reportes-encabezado {
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 2px solid #b68b3e;
+  }
+  .reportes-encabezado h2 {
+    margin: 0;
+    color: #5b1227;
+    font-size: 1.5rem;
+  }
+  .reportes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+    align-items: start;
+  }
+  .tarjeta-reporte {
+    background: #ffffff;
+    border: 1px solid #e2d9dc;
+    border-top: 4px solid #5b1227;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(91, 18, 39, 0.08);
+  }
+  .tarjeta-cabecera {
+    background: linear-gradient(135deg, #5b1227 0%, #7d1d39 100%);
+    color: #fff8f0;
+    padding: 0.9rem 1.2rem;
+    border-bottom: 2px solid #b68b3e;
+  }
+  .tarjeta-cabecera h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .tarjeta-cuerpo {
+    padding: 1.15rem 1.25rem 1.3rem;
+    background: #fcfafb;
+  }
+  .campo-form {
+    margin-bottom: 0.9rem;
+  }
+  .campo-form label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #3a262c;
+  }
+  .campo-form select,
+  .campo-form input[type="date"] {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.5rem 0.65rem;
+    border: 1.5px solid #cbbbc0;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #221619;
+    font-size: 0.92rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .campo-form select:focus,
+  .campo-form input[type="date"]:focus {
+    outline: none;
+    border-color: #5b1227;
+    box-shadow: 0 0 0 3px rgba(91, 18, 39, 0.14);
+  }
+  .btn-consultar {
+    width: 100%;
+    margin-top: 0.35rem;
+    padding: 0.6rem 1rem;
+    border: none;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #5b1227 0%, #7d1d39 100%);
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(91, 18, 39, 0.25);
+    transition: transform 0.12s, filter 0.15s;
+  }
+  .btn-consultar:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+  }
+</style>
+{% endblock %}
+
 {% block contenido %}
-<div class="rotulo-sec">Equipo E5</div>
-<h1 class="display">Reportes</h1>
-<div class="tarjeta">
-  <p>Módulo en construcción. Aquí va el trabajo del equipo E5.</p>
+<div class="reportes-encabezado">
+  <h2>Reportes - {{ session.get('rol', '') }}</h2>
+</div>
+
+<div class="reportes-grid">
+  <form action="{{ url_for('reportes.grupo') }}" method="get" class="tarjeta-reporte tarjeta-grupo">
+    <div class="tarjeta-cabecera">
+      <h3>Reporte por grupo</h3>
+    </div>
+    <div class="tarjeta-cuerpo">
+      <div class="campo-form">
+        <label for="grupo_id">Grupo:</label>
+        <select name="grupo_id" id="grupo_id" required>
+          <option value="">-- Selecciona un grupo --</option>
+          {% for g in grupos %}
+            <option value="{{ g.grupo_id }}">
+              {{ g.clave }}{% if g.carrera %} · {{ g.carrera }}{% endif %}{% if g.turno %} ({{ g.turno }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo-form">
+        <label for="desde_grupo">Desde:</label>
+        <input type="date" name="desde" id="desde_grupo" value="{{ desde }}" required>
+      </div>
+      <div class="campo-form">
+        <label for="hasta_grupo">Hasta:</label>
+        <input type="date" name="hasta" id="hasta_grupo" value="{{ hasta }}" required>
+      </div>
+      <div class="campo-form">
+        <label for="formato_grupo">Formato:</label>
+        <select name="formato" id="formato_grupo">
+          <option value="">Ver en pantalla</option>
+          <option value="pdf">Descargar PDF</option>
+          <option value="excel">Descargar Excel</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-consultar">Consultar grupo</button>
+    </div>
+  </form>
+
+  <form action="{{ url_for('reportes.alumno') }}" method="get" class="tarjeta-reporte tarjeta-alumno">
+    <div class="tarjeta-cabecera">
+      <h3>Reporte por alumno</h3>
+    </div>
+    <div class="tarjeta-cuerpo">
+      <div class="campo-form">
+        <label for="alumno_id">Alumno:</label>
+        <select name="alumno_id" id="alumno_id" required>
+          <option value="">-- Selecciona un alumno --</option>
+          {% for a in alumnos %}
+            <option value="{{ a.alumno_id }}">
+              {{ a.matricula }} — {{ a.apellidos }} {{ a.nombre }}{% if a.grupo %} ({{ a.grupo }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="campo-form">
+        <label for="desde_alumno">Desde:</label>
+        <input type="date" name="desde" id="desde_alumno" value="{{ desde }}" required>
+      </div>
+      <div class="campo-form">
+        <label for="hasta_alumno">Hasta:</label>
+        <input type="date" name="hasta" id="hasta_alumno" value="{{ hasta }}" required>
+      </div>
+      <div class="campo-form">
+        <label for="formato_alumno">Formato:</label>
+        <select name="formato" id="formato_alumno">
+          <option value="">Ver en pantalla</option>
+          <option value="pdf">Descargar PDF</option>
+          <option value="excel">Descargar Excel</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-consultar">Consultar alumno</button>
+    </div>
+  </form>
 </div>
 {% endblock %}

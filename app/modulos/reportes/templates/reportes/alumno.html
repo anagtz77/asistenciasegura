@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% set rep = r or {} %}
+{% set alu = rep.get('alumno', {}) if rep is mapping else {} %}
+{% set tut_raw = rep.get('tutor') if rep is mapping else none %}
+{% set tut = tut_raw if tut_raw is mapping else {} %}
+{% set tut_str = tut_raw if tut_raw is string else '' %}
+{% set cont = rep.get('conteo', {}) if rep is mapping else {} %}
+{% set f_desde = desde or (rep.get('desde', '') if rep is mapping else '') %}
+{% set f_hasta = hasta or (rep.get('hasta', '') if rep is mapping else '') %}
+{% set pct_alu = (rep.get('porcentaje') if rep.get('porcentaje') is not none else rep.get('porcentaje_asistencia')) if rep is mapping else none %}
+{% set hist = rep.get('historial', []) if rep is mapping else [] %}
+{% set avisos = rep.get('avisos', []) if rep is mapping else [] %}
+
+{% block titulo %}Reporte Alumno {{ alu.get('nombre', '') if alu is mapping else '' }} {{ alu.get('apellidos', '') if alu is mapping else '' }}{% endblock %}
+
+{% block contenido %}
+{% set rep = r or {} %}
+{% set alu = rep.get('alumno', {}) if rep is mapping else {} %}
+{% set tut_raw = rep.get('tutor') if rep is mapping else none %}
+{% set tut = tut_raw if tut_raw is mapping else {} %}
+{% set tut_str = tut_raw if tut_raw is string else '' %}
+{% set cont = rep.get('conteo', {}) if rep is mapping else {} %}
+{% set f_desde = desde or (rep.get('desde', '') if rep is mapping else '') %}
+{% set f_hasta = hasta or (rep.get('hasta', '') if rep is mapping else '') %}
+{% set pct_alu = (rep.get('porcentaje') if rep.get('porcentaje') is not none else rep.get('porcentaje_asistencia')) if rep is mapping else none %}
+{% set hist = rep.get('historial', []) if rep is mapping else [] %}
+{% set avisos = rep.get('avisos', []) if rep is mapping else [] %}
+{% set nombre_tutor = tut.get('nombre') or tut_str or (alu.get('tutor_nombre') if alu is mapping else '') or 'Sin tutor' %}
+{% set tel_tutor = tut.get('telefono_whatsapp') or (alu.get('telefono_whatsapp') if alu is mapping else '') %}
+
+<style>
+  .alu-kicker {
+    margin: 0 0 0.25rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #8f2442;
+  }
+  .alu-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-bottom: 0.9rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 2px solid #b68b3e;
+  }
+  .alu-titulo {
+    margin: 0;
+    font-size: 1.85rem;
+    color: #5b1227;
+    line-height: 1.15;
+  }
+  .alu-sub {
+    margin: 0.35rem 0 0;
+    color: #5a464c;
+    font-size: 0.92rem;
+  }
+  .alu-acciones {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .alu-btn,
+  .alu-btn-outline {
+    display: inline-block;
+    padding: 0.5rem 0.9rem;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.12s, filter 0.15s, background-color 0.15s;
+  }
+  .alu-btn {
+    background: linear-gradient(135deg, #5b1227 0%, #7d1d39 100%);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(91, 18, 39, 0.25);
+  }
+  .alu-btn-outline {
+    background: #ffffff;
+    color: #5b1227;
+    border: 1.5px solid #5b1227;
+  }
+  .alu-btn:hover,
+  .alu-btn-outline:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+  .alu-grid-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .alu-kpi {
+    background: #ffffff;
+    border: 1px solid #e5d8dc;
+    border-top: 4px solid #5b1227;
+    border-radius: 10px;
+    padding: 0.95rem 1.1rem;
+    box-shadow: 0 3px 10px rgba(91, 18, 39, 0.06);
+  }
+  .alu-kpi.kpi-dorado {
+    border-top-color: #b68b3e;
+  }
+  .alu-kpi-label {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #6c555c;
+  }
+  .alu-kpi-valor {
+    margin: 0.3rem 0 0.25rem;
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: #5b1227;
+  }
+  .alu-kpi-sub {
+    display: block;
+    font-size: 0.8rem;
+    color: #7c686e;
+  }
+  .alu-seccion {
+    background: #ffffff;
+    border: 1px solid #e5d8dc;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 3px 10px rgba(91, 18, 39, 0.06);
+    margin-bottom: 1.35rem;
+  }
+  .alu-seccion-cab {
+    background: linear-gradient(135deg, #5b1227 0%, #7d1d39 100%);
+    color: #fff8f0;
+    padding: 0.7rem 1.1rem;
+    border-bottom: 2px solid #b68b3e;
+  }
+  .alu-seccion-cab h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .alu-seccion-cuerpo {
+    padding: 1rem 1.15rem;
+    background: #fcfafb;
+  }
+  .alu-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .alu-tabla th {
+    background: #f4ecee;
+    color: #5b1227;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    padding: 0.65rem 0.8rem;
+    border-bottom: 2px solid #dfc8cf;
+  }
+  .alu-tabla td {
+    padding: 0.65rem 0.8rem;
+    border-bottom: 1px solid #efe6e9;
+    font-size: 0.9rem;
+    color: #2d1e22;
+  }
+  .alu-tabla tr:last-child td {
+    border-bottom: none;
+  }
+  .alu-vacio {
+    margin: 0;
+    padding: 0.75rem 0.9rem;
+    background: #f8f2f4;
+    border-left: 3px solid #b68b3e;
+    border-radius: 6px;
+    color: #6a555b;
+    font-size: 0.9rem;
+  }
+</style>
+
+<p class="alu-kicker">Reporte individual</p>
+
+<div class="alu-header">
+  <div>
+    <h1 class="alu-titulo">{{ alu.get('nombre', '') if alu is mapping else '' }} {{ alu.get('apellidos', '') if alu is mapping else '' }}</h1>
+    <p class="alu-sub">
+      Matrícula {{ alu.get('matricula', '') if alu is mapping else '' }}
+      {% if alu is mapping and alu.get('grupo') %} · Grupo {{ alu.get('grupo') }}{% endif %}
+      {% if alu is mapping and alu.get('carrera') %} · {{ alu.get('carrera') }}{% endif %}
+      · del {{ f_desde or '—' }} al {{ f_hasta or '—' }}
+    </p>
+  </div>
+  <div class="alu-acciones">
+    {% if alu is mapping and alu.get('grupo_id') %}
+      <a href="{{ url_for('reportes.grupo', grupo_id=alu.get('grupo_id'), desde=f_desde, hasta=f_hasta) }}" class="alu-btn-outline">Ver su grupo</a>
+    {% endif %}
+    {% if alu is mapping and alu.get('alumno_id') %}
+      <a href="{{ url_for('reportes.alumno', alumno_id=alu.get('alumno_id'), desde=f_desde, hasta=f_hasta, formato='excel') }}" class="alu-btn-outline">Exportar Excel</a>
+      <a href="{{ url_for('reportes.alumno', alumno_id=alu.get('alumno_id'), desde=f_desde, hasta=f_hasta, formato='pdf') }}" class="alu-btn">Exportar PDF</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="alu-grid-kpis">
+  <div class="alu-kpi kpi-dorado">
+    <span class="alu-kpi-label">Asistencia</span>
+    <div class="alu-kpi-valor">{{ porcentaje(pct_alu) }}</div>
+    <span class="alu-kpi-sub">{{ rep.get('dias_registrados', hist|length) if rep is mapping else (hist|length) }} día(s) registrados</span>
+  </div>
+  <div class="alu-kpi">
+    <span class="alu-kpi-label">Retardos</span>
+    <div class="alu-kpi-valor">{{ cont.get('Retardo', 0) if cont is mapping else 0 }}</div>
+    <span class="alu-kpi-sub">En el periodo</span>
+  </div>
+  <div class="alu-kpi">
+    <span class="alu-kpi-label">Faltas</span>
+    <div class="alu-kpi-valor">{{ cont.get('Falta', 0) if cont is mapping else 0 }}</div>
+    <span class="alu-kpi-sub">{{ cont.get('Falta justificada', 0) if cont is mapping else 0 }} justificada(s)</span>
+  </div>
+  <div class="alu-kpi">
+    <span class="alu-kpi-label">Tutor</span>
+    <div class="alu-kpi-valor" style="font-size:1.15rem;">
+      {{ nombre_tutor }}
+    </div>
+    <span class="alu-kpi-sub">
+      {{ mascarar(tel_tutor) if mascarar is defined else (tel_tutor or 'Sin teléfono') }}
+    </span>
+  </div>
+</div>
+
+<div class="alu-seccion">
+  <div class="alu-seccion-cab">
+    <h3>Historial</h3>
+  </div>
+  <div class="alu-seccion-cuerpo">
+    {% if hist %}
+      <table class="alu-tabla">
+        <thead>
+          <tr>
+            <th>FECHA</th>
+            <th>ENTRADA</th>
+            <th>SALIDA</th>
+            <th>ESTATUS</th>
+            <th>ORIGEN</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in hist %}
+            <tr>
+              <td>{{ h.get('fecha', '') if h is mapping else h }}</td>
+              <td>{{ (h.get('hora_entrada') if h is mapping else '') or '—' }}</td>
+              <td>{{ (h.get('hora_salida') if h is mapping else '') or '—' }}</td>
+              <td>{{ h.get('estatus', '') if h is mapping else '' }}</td>
+              <td>{{ (h.get('origen') if h is mapping else '') or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="alu-vacio">Sin registros en este rango.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="alu-seccion">
+  <div class="alu-seccion-cab">
+    <h3>Avisos de WhatsApp al tutor</h3>
+  </div>
+  <div class="alu-seccion-cuerpo">
+    {% if avisos %}
+      <table class="alu-tabla">
+        <thead>
+          <tr>
+            <th>TIPO</th>
+            <th>FECHA / HORA</th>
+            <th>ESTATUS</th>
+            <th>MENSAJE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for av in avisos %}
+            <tr>
+              <td>{{ av.get('tipo', '') if av is mapping else '' }}</td>
+              <td>{{ av.get('fecha_hora_envio', '') if av is mapping else '' }}</td>
+              <td>{{ av.get('estatus_envio', '') if av is mapping else '' }}</td>
+              <td>{{ av.get('mensaje', '') if av is mapping else '' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="alu-vacio">Sin avisos en este rango.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,548 @@
+
+{% extends "base.html" %}
+
+{% set rep = r or {} %}
+{% set grp = rep.get('grupo', {}) %}
+{% set tot = rep.get('totales', {}) %}
+{% set f_desde = desde or rep.get('desde', '') %}
+{% set f_hasta = hasta or rep.get('hasta', '') %}
+{% set pct_grupo = rep.get('porcentaje_grupo') if rep.get('porcentaje_grupo') is not none else (rep.get('porcentaje') if rep.get('porcentaje') is not none else tot.get('porcentaje')) %}
+{% set riesgos = rep.get('en_riesgo', []) %}
+{% set filas = rep.get('filas', []) %}
+{% set fechas = rep.get('fechas', []) %}
+
+{% block titulo %}Reporte Grupo {{ grp.get('nombre') or grp.get('clave', '') }}{% endblock %}
+
+{% block contenido %}
+
+<style>
+/* =================================
+   DISEÑO DEL REPORTE POR GRUPO
+   ================================= */
+
+.reporte-grupo {
+    color: #38232B;
+}
+
+/* Encabezado */
+
+.reporte-grupo .reportes-kicker {
+    color: #741B3A;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+}
+
+.reporte-grupo .reportes-titulo {
+    color: #64132F;
+    font-weight: 750;
+    margin-bottom: 5px;
+}
+
+.reporte-grupo .reportes-sub {
+    color: #776C70;
+    font-size: 12px;
+}
+
+/* Botones */
+
+.reporte-grupo .reportes-btn,
+.reporte-grupo .reportes-btn-outline {
+    display: inline-block;
+    padding: 9px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: .2s;
+}
+
+.reporte-grupo .reportes-btn {
+    background: #64132F;
+    color: white;
+    border: 1px solid #64132F;
+}
+
+.reporte-grupo .reportes-btn:hover {
+    background: #812344;
+    color: white;
+}
+
+.reporte-grupo .reportes-btn-outline {
+    background: white;
+    color: #64132F;
+    border: 1px solid #64132F;
+}
+
+.reporte-grupo .reportes-btn-outline:hover {
+    background: #F7F1F2;
+}
+
+/* Indicadores */
+
+.reporte-grupo .reportes-indicadores {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin: 25px 0;
+}
+
+.reporte-grupo .reportes-indicador {
+    background: #FFFFFF;
+    border: 1px solid #E5DADD;
+    border-top: 3px solid #64132F;
+    border-radius: 9px;
+    padding: 16px;
+    box-shadow: 0 3px 9px rgba(50, 20, 30, .07);
+}
+
+.reporte-grupo .reportes-indicador:first-child {
+    border-top-color: #B38B43;
+}
+
+.reporte-grupo .reportes-indicador small {
+    display: block;
+    color: #776C70;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+}
+
+.reporte-grupo .reportes-indicador .reportes-num {
+    color: #64132F;
+    font-size: 23px;
+    font-weight: 750;
+    margin: 5px 0;
+}
+
+/* Aviso de riesgo */
+
+.reporte-grupo .reportes-riesgo-aviso {
+    background: #FBF3F1;
+    border-left: 4px solid #B38B43;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin: 18px 0;
+    color: #64132F;
+    font-size: 13px;
+}
+
+/* Títulos */
+
+.reporte-grupo h3 {
+    color: #64132F;
+    font-size: 17px;
+    font-weight: 700;
+    margin: 25px 0 14px;
+}
+
+/* Tablas */
+
+.reporte-grupo .reportes-desliza {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.reporte-grupo .reportes-tabla {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    background: #FFFFFF;
+    border: 1px solid #E5DADD;
+    border-radius: 9px;
+    overflow: hidden;
+    box-shadow: 0 3px 9px rgba(50, 20, 30, .05);
+    font-size: 12px;
+}
+
+.reporte-grupo .reportes-tabla th {
+    background: #F7F1F2;
+    color: #64132F;
+    font-weight: 700;
+    padding: 13px 10px;
+    border-bottom: 2px solid #B38B43;
+    white-space: nowrap;
+}
+
+.reporte-grupo .reportes-tabla td {
+    padding: 11px 10px;
+    border-bottom: 1px solid #EEE6E5;
+    color: #51464A;
+}
+
+.reporte-grupo .reportes-tabla tr:last-child td {
+    border-bottom: none;
+}
+
+.reporte-grupo .reportes-tabla tr:hover td {
+    background: #FBF6F6;
+}
+
+.reporte-grupo .reportes-tabla a {
+    color: #741B3A;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.reporte-grupo .reportes-tabla a:hover {
+    color: #B38B43;
+    text-decoration: underline;
+}
+
+.reporte-grupo .reportes-num-centro {
+    text-align: center;
+}
+
+/* Total */
+
+.reporte-grupo .reportes-total td {
+    background: #F7F1F2;
+    color: #64132F;
+    font-weight: 750;
+    border-top: 2px solid #B38B43;
+}
+
+/* Alumnos en riesgo */
+
+.reporte-grupo .reportes-riesgo td {
+    background: #FFF5F2;
+}
+
+.reporte-grupo .reportes-riesgo td:first-child {
+    border-left: 3px solid #B38B43;
+}
+
+/* Detalle por día */
+
+.reporte-grupo .reportes-letra {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 750;
+}
+
+.reporte-grupo .reportes-leyenda {
+    color: #776C70;
+    font-size: 11px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #F7F1F2;
+    border-radius: 6px;
+}
+
+/* Mensajes sin registros */
+
+.reporte-grupo .sin-registros {
+    background: #FFFFFF;
+    border: 1px solid #E5DADD;
+    border-left: 3px solid #B38B43;
+    padding: 14px;
+    border-radius: 8px;
+    color: #776C70;
+    font-size: 12px;
+}
+
+/* Adaptación móvil */
+
+@media (max-width: 850px) {
+    .reporte-grupo .reportes-indicadores {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 500px) {
+    .reporte-grupo .reportes-indicadores {
+        grid-template-columns: 1fr;
+    }
+
+    .reporte-grupo .reportes-titulo {
+        font-size: 23px !important;
+    }
+
+    .reporte-grupo .reportes-tabla {
+        min-width: 750px;
+    }
+}
+</style>
+
+<div class="reporte-grupo">
+
+    <p class="reportes-kicker">Reporte por grupo</p>
+
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap;">
+
+        <div>
+            <h1 class="reportes-titulo" style="font-size:30px;">
+                Grupo {{ grp.get('nombre') or grp.get('clave', '') }} · {{ grp.get('carrera', '') }}
+            </h1>
+
+            <p class="reportes-sub">
+                Turno {{ grp.get('turno', '') }}
+                · del {{ f_desde }} al {{ f_hasta }}
+                · {{ rep.get('dias_con_registros', 0) }} día(s) con registros
+            </p>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+
+            <a href="{{ url_for('reportes.index') }}" class="reportes-btn-outline">
+                Cambiar filtros
+            </a>
+
+            <a href="{{ url_for('reportes.grupo', grupo_id=grp.get('id') or grp.get('grupo_id'), desde=f_desde, hasta=f_hasta, formato='excel') }}" class="reportes-btn-outline">
+                Exportar Excel
+            </a>
+
+            <a href="{{ url_for('reportes.grupo', grupo_id=grp.get('id') or grp.get('grupo_id'), desde=f_desde, hasta=f_hasta, formato='pdf') }}" class="reportes-btn">
+                Exportar PDF
+            </a>
+
+        </div>
+    </div>
+
+    <!-- INDICADORES -->
+
+    <div class="reportes-indicadores">
+
+        <div class="reportes-indicador">
+            <small>Asistencia del grupo</small>
+            <div class="reportes-num">{{ porcentaje(pct_grupo) }}</div>
+            <small style="text-transform:none;letter-spacing:0;">
+                Días en que vinieron / días registrados
+            </small>
+        </div>
+
+        <div class="reportes-indicador">
+            <small>Retardos</small>
+            <div class="reportes-num">{{ tot.get('Retardo', 0) }}</div>
+            <small style="text-transform:none;letter-spacing:0;">
+                En el periodo
+            </small>
+        </div>
+
+        <div class="reportes-indicador">
+            <small>Faltas</small>
+            <div class="reportes-num">{{ tot.get('Falta', 0) }}</div>
+            <small style="text-transform:none;letter-spacing:0;">
+                {{ tot.get('Falta justificada', 0) }} justificada(s) aparte
+            </small>
+        </div>
+
+        <div class="reportes-indicador">
+            <small>Alumnos en riesgo</small>
+            <div class="reportes-num">{{ riesgos|length }}</div>
+            <small style="text-transform:none;letter-spacing:0;">
+                3 faltas o más
+            </small>
+        </div>
+
+    </div>
+
+    <!-- AVISO DE RIESGO -->
+
+    {% if riesgos %}
+
+    <div class="reportes-riesgo-aviso">
+
+        <b>Alumnos en riesgo:</b>
+
+        {% for a in riesgos %}
+
+            {% set a_conteo = a.get('conteo', {}) %}
+
+            {{ a.get('nombre', '') }} {{ a.get('apellidos', '') }}
+            ({{ a_conteo.get('Falta', 0) }} faltas)
+
+            {% if not loop.last %}, {% endif %}
+
+        {% endfor %}.
+
+        Conviene citar a su tutor.
+
+    </div>
+
+    {% endif %}
+
+    <!-- RESUMEN POR ALUMNO -->
+
+    <h3>Resumen por alumno</h3>
+
+    {% if filas %}
+
+    <div class="reportes-desliza">
+
+        <table class="reportes-tabla">
+
+            <tr>
+                <th>MATRÍCULA</th>
+                <th>ALUMNO</th>
+                <th class="reportes-num-centro">PUNTUAL</th>
+                <th class="reportes-num-centro">RETARDO</th>
+                <th class="reportes-num-centro">FALTA</th>
+                <th class="reportes-num-centro">FALTA JUSTIFICADA</th>
+                <th class="reportes-num-centro">SALIDA ANTICIPADA</th>
+                <th class="reportes-num-centro">% ASISTENCIA</th>
+            </tr>
+
+            {% for f in filas %}
+
+                {% set f_conteo = f.get('conteo', {}) %}
+
+                <tr class="{% if f.get('en_riesgo') %}reportes-riesgo{% endif %}">
+
+                    <td>{{ f.get('matricula', '') }}</td>
+
+                    <td>
+                        <a href="{{ url_for('reportes.alumno', alumno_id=f.get('alumno_id'), desde=f_desde, hasta=f_hasta) }}">
+                            {{ f.get('apellidos', '') }} {{ f.get('nombre', '') }}
+                        </a>
+                    </td>
+
+                    <td class="reportes-num-centro">
+                        {{ f_conteo.get('Puntual', 0) }}
+                    </td>
+
+                    <td class="reportes-num-centro">
+                        {{ f_conteo.get('Retardo', 0) }}
+                    </td>
+
+                    <td class="reportes-num-centro">
+                        {{ f_conteo.get('Falta', 0) }}
+                    </td>
+
+                    <td class="reportes-num-centro">
+                        {{ f_conteo.get('Falta justificada', 0) }}
+                    </td>
+
+                    <td class="reportes-num-centro">
+                        {{ f_conteo.get('Salida anticipada', 0) }}
+                    </td>
+
+                    <td class="reportes-num-centro">
+                        <b>{{ porcentaje(f.get('porcentaje')) }}</b>
+                    </td>
+
+                </tr>
+
+            {% endfor %}
+
+            <tr class="reportes-total">
+
+                <td></td>
+                <td>Total del grupo</td>
+
+                <td class="reportes-num-centro">
+                    {{ tot.get('Puntual', 0) }}
+                </td>
+
+                <td class="reportes-num-centro">
+                    {{ tot.get('Retardo', 0) }}
+                </td>
+
+                <td class="reportes-num-centro">
+                    {{ tot.get('Falta', 0) }}
+                </td>
+
+                <td class="reportes-num-centro">
+                    {{ tot.get('Falta justificada', 0) }}
+                </td>
+
+                <td class="reportes-num-centro">
+                    {{ tot.get('Salida anticipada', 0) }}
+                </td>
+
+                <td class="reportes-num-centro">
+                    {{ porcentaje(pct_grupo) }}
+                </td>
+
+            </tr>
+
+        </table>
+
+    </div>
+
+    {% else %}
+
+        <p class="sin-registros">
+            Sin alumnos en este grupo o sin registros en este rango.
+        </p>
+
+    {% endif %}
+
+    <!-- DETALLE POR DIA -->
+
+    <h3 style="margin-top:22px;">Detalle por día</h3>
+
+    {% if fechas %}
+
+    <div class="reportes-desliza">
+
+        <table class="reportes-tabla">
+
+            <tr>
+                <th>ALUMNO</th>
+
+                {% for f in fechas %}
+                    <th class="reportes-num-centro">{{ f }}</th>
+                {% endfor %}
+
+            </tr>
+
+            {% for f in filas %}
+
+                <tr>
+
+                    <td>
+                        {{ f.get('apellidos', '') }} {{ f.get('nombre', '') }}
+                    </td>
+
+                    {% for e in f.get('detalle', []) %}
+
+                        <td class="reportes-num-centro">
+
+                            {% if e and e in LETRA %}
+
+                                <span class="reportes-letra reportes-letra-{{ LETRA[e] }}" title="{{ e }}">
+                                    {{ LETRA[e] }}
+                                </span>
+
+                            {% else %}
+
+                                —
+
+                            {% endif %}
+
+                        </td>
+
+                    {% endfor %}
+
+                </tr>
+
+            {% endfor %}
+
+        </table>
+
+    </div>
+
+    <p class="reportes-leyenda">
+        P Puntual · R Retardo · F Falta · J Falta justificada · S Salida anticipada · — sin registro
+    </p>
+
+    {% else %}
+
+        <p class="sin-registros">
+            Sin días con registros en este rango.
+        </p>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}
