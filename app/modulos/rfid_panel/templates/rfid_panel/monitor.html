@@ -1,0 +1,218 @@
+```javascript
+// app/modulos/rfid_panel/static/rfid_panel/monitor.js
+// Equipo E3 - AsistenciaSegura-CECyTEM
+
+const INSIGNIA = {
+    "Puntual": "insignia-puntual",
+    "Retardo": "insignia-retardo",
+    "Falta": "insignia-falta",
+    "Falta justificada": "insignia-justificada",
+    "Salida anticipada": "insignia-salida"
+};
+
+const ACCION = {
+    entrada: "Entrada",
+    salida: "Salida"
+};
+
+const MAX_FILAS = 30;
+
+const cajaCarriles = document.getElementById("carriles");
+const tabla = document.getElementById("tabla-eventos");
+const cuerpo = document.getElementById("lecturas");
+const resumen = document.getElementById("resumen");
+const horaServidor = document.getElementById("hora-servidor");
+
+let ultimoId = 0;
+
+function nuevo(etiqueta, clase, texto) {
+    const elemento = document.createElement(etiqueta);
+
+    if (clase) elemento.className = clase;
+
+    if (texto !== undefined && texto !== null) {
+        elemento.textContent = String(texto);
+    }
+
+    return elemento;
+}
+
+function resultado(evento) {
+    const celda = nuevo("td");
+
+    if (evento.tipo === "entrada" || evento.tipo === "salida") {
+        const clase = INSIGNIA[evento.estatus] || "rfid-chip";
+
+        celda.append(
+            nuevo("span", "insignia " + clase, evento.estatus || "Sin estatus"),
+            document.createTextNode(" " + (ACCION[evento.tipo] || ""))
+        );
+
+    } else if (evento.tipo === "repetida") {
+        celda.append(
+            nuevo("span", "rfid-chip", "Repetida"),
+            document.createTextNode(" no se guardó")
+        );
+
+    } else {
+        const texto = evento.tipo === "desconocida"
+            ? "No registrada"
+            : "Rechazada";
+
+        celda.append(
+            nuevo("span", "rfid-chip rfid-chip-error", texto),
+            document.createTextNode(" " + (evento.mensaje || ""))
+        );
+    }
+
+    return celda;
+}
+
+// Comprueba que Flask realmente haya respondido con JSON.
+async function pedirJSON(url) {
+    if (!url) {
+        throw new Error("No se configuró una dirección de consulta.");
+    }
+
+    const respuesta = await fetch(url, {
+        method: "GET",
+        headers: {
+            Accept: "application/json"
+        }
+    });
+
+    const tipo = respuesta.headers.get("content-type") || "";
+
+    if (!respuesta.ok || !tipo.includes("application/json")) {
+        throw new Error("sesión vencida");
+    }
+
+    return await respuesta.json();
+}
+
+// Actualizar carriles.
+async function actualizarCarriles() {
+    const datos = await pedirJSON(cajaCarriles.dataset.url);
+
+    if (horaServidor && datos.hora) {
+        horaServidor.textContent = "Hora del servidor: " + datos.hora;
+    }
+
+    const carriles = datos.carriles || [];
+
+    cajaCarriles.replaceChildren();
+
+    carriles.forEach((c) => {
+        const tarjeta = nuevo(
+            "div",
+            "tarjeta rfid-carril" + (c.en_linea ? " en-linea" : "")
+        );
+
+        const texto = nuevo("div");
+
+        texto.append(
+            nuevo("div", "titulo-2", "Carril " + c.carril),
+            nuevo(
+                "div",
+                "chico",
+                (c.en_linea ? "En línea" : "Sin conexión") +
+                " · hace " + c.hace_seg + " s"
+            )
+        );
+
+        tarjeta.append(
+            nuevo("span", "rfid-foco"),
+            texto
+        );
+
+        cajaCarriles.append(tarjeta);
+    });
+}
+
+// Consultar únicamente las lecturas posteriores al último ID.
+async function actualizarLecturas() {
+    const url = tabla.dataset.url + "?desde=" + encodeURIComponent(ultimoId);
+    const datos = await pedirJSON(url);
+
+    const eventos = datos.eventos || [];
+
+    if (!eventos.length) return;
+
+    const primeraCarga = ultimoId === 0;
+
+    cuerpo.querySelector(".rfid-vacio")?.remove();
+
+    cuerpo.querySelectorAll(".rfid-nueva").forEach((fila) => {
+        fila.classList.remove("rfid-nueva");
+    });
+
+    // La API entrega el evento más reciente primero.
+    // Se recorre al revés para agregarlos correctamente arriba.
+    eventos.slice().reverse().forEach((evento) => {
+        const fila = nuevo(
+            "tr",
+            primeraCarga ? "" : "rfid-nueva"
+        );
+
+        fila.append(
+            nuevo("td", "", evento.hora || ""),
+            nuevo("td", "", evento.carril || ""),
+            nuevo("td", "", evento.alumno || evento.id_lectura || ""),
+            resultado(evento),
+            nuevo("td", "", evento.origen || "")
+        );
+
+        cuerpo.prepend(fila);
+    });
+
+    while (cuerpo.rows.length > MAX_FILAS) {
+        cuerpo.deleteRow(cuerpo.rows.length - 1);
+    }
+
+    ultimoId = Math.max(
+        ultimoId,
+        ...eventos.map((evento) => Number(evento.id) || 0)
+    );
+}
+
+// Actualizar los cuatro indicadores.
+async function actualizarResumen() {
+    const datos = await pedirJSON(resumen.dataset.url);
+
+    // monitor_resumen devuelve el resumen directamente.
+    // También se admite la variante { resumen: {...} }.
+    const cantidades = datos.resumen || datos;
+
+    resumen.querySelectorAll("[data-estatus]").forEach((cifra) => {
+        const estatus = cifra.dataset.estatus;
+        cifra.textContent = cantidades[estatus] || 0;
+    });
+}
+
+// Ejecutar las tres consultas en paralelo.
+async function ciclo() {
+    try {
+        await Promise.all([
+            actualizarCarriles(),
+            actualizarLecturas(),
+            actualizarResumen()
+        ]);
+
+        if (horaServidor) {
+            horaServidor.textContent =
+                horaServidor.textContent || "Conectado al servidor";
+        }
+
+    } catch (error) {
+        if (horaServidor) {
+            horaServidor.textContent =
+                "Sin conexión con el servidor (¿sesión vencida?)";
+        }
+    }
+}
+
+if (cajaCarriles && tabla && cuerpo && resumen) {
+    ciclo();
+    setInterval(ciclo, 2000);
+}
+```
