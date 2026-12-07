@@ -1,9 +1,67 @@
 {% extends "base.html" %}
-{% block titulo %}Alertas{% endblock %}
+{#  app/modulos/alertas/templates/alertas/index.html  —  Equipo E4 · Pantallas 9 y 10
+    La ruta index() manda:
+      modo          -> current_app.config["WHATSAPP_MODO"] ("simulado", "texto" o "plantilla")
+      fecha         -> date del filtro (hoy por omisión) o None si llegó mal escrita
+      ind           -> indicadores(fecha): {"Enviado": 3, "Fallido": 1, "Pendiente": 0}
+      avisos        -> listar_avisos(...): notificacion_id, fecha_hora_envio, alumno, grupo, matricula,
+                       tipo, telefono_whatsapp, mensaje, estatus_envio
+      tipos         -> INCIDENCIAS          estatus_envio -> ESTATUS_ENVIO
+      tipo, estatus, texto -> lo que llegó en los filtros (para dejarlo puesto)
+    INSIGNIA y enmascarar() ya llegan solos por el context_processor de routes.py.        #}
+{% block titulo %}Alertas WhatsApp{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('alertas.static', filename='alertas/alertas.css') }}">{% endblock %}
 {% block contenido %}
-<div class="rotulo-sec">Equipo E4</div>
-<h1 class="display">Alertas WhatsApp</h1>
-<div class="tarjeta">
-  <p>Módulo en construcción. Aquí va el trabajo del equipo E4.</p>
+<div class="alertas-encabezado">
+  <div>
+    <div class="rotulo-sec">Alertas WhatsApp</div>
+    <h1 class="display">Avisos a padres de familia</h1>
+  </div>
+  {% if session.rol == 'Administrador' %}
+  <a class="btn btn-secundario" href="{{ url_for('alertas.prueba') }}">Mensajes y prueba de envío</a>
+  {% endif %}
 </div>
+
+{% if modo == 'simulado' %}
+<div class="alerta alerta-aviso"><span><strong>Modo simulado.</strong> Los avisos se guardan en el historial, pero no salen a WhatsApp.</span></div>
+{% endif %}
+
+<div class="alertas-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Enviados</div><div class="cifra">{{ ind.get('Enviado', 0) }}</div><div class="detalle">{{ fecha.strftime('%d/%m/%Y') if fecha else 'Todas las fechas' }}</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Fallidos</div><div class="cifra">{{ ind.get('Fallido', 0) }}</div><div class="detalle">Se pueden reenviar</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Pendientes</div><div class="cifra">{{ ind.get('Pendiente', 0) }}</div><div class="detalle">En proceso de envío</div></div>
+</div>
+
+<form method="get" class="alertas-filtros">
+  <div class="campo"><label for="fecha">Fecha</label><input id="fecha" name="fecha" type="date" value="{{ fecha.isoformat() if fecha else '' }}"></div>
+  <div class="campo"><label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo"><option value="">Todos</option>{% for t in tipos %}<option {{ 'selected' if t == tipo }}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="estatus">Envío</label>
+    <select id="estatus" name="estatus"><option value="">Todos</option>{% for e in estatus_envio %}<option {{ 'selected' if e == estatus }}>{{ e }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="q">Alumno</label><input id="q" name="q" value="{{ texto }}" placeholder="Nombre o matrícula"></div>
+  <button class="btn btn-secundario" type="submit">Filtrar</button>
+</form>
+
+{% if avisos %}
+<table class="tabla alertas-tabla">
+  <tr><th>Fecha y hora</th><th>Alumno</th><th>Tipo</th><th>Tutor</th><th>Mensaje</th><th>Envío</th><th></th></tr>
+  {% for a in avisos %}
+  <tr>
+    <td>{{ a.fecha_hora_envio.strftime('%d/%m/%Y %H:%M') }}</td>
+    <td><strong>{{ a.alumno }}</strong><div class="chico">{{ a.grupo }} · {{ a.matricula }}</div></td>
+    <td><span class="insignia {{ INSIGNIA[a.tipo] }}">{{ a.tipo }}</span></td>
+    <td class="alertas-telefono">{{ enmascarar(a.telefono_whatsapp) }}</td>
+    <td class="chico alertas-mensaje">{{ a.mensaje }}</td>
+    <td><span class="alertas-envio alertas-envio-{{ a.estatus_envio | lower }}">{{ a.estatus_envio }}</span></td>
+    <td>{% if a.estatus_envio != 'Enviado' %}
+      <form method="post" action="{{ url_for('alertas.reenviar', notificacion_id=a.notificacion_id) }}">
+        <button class="btn btn-texto" type="submit">Reenviar</button>
+      </form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="chico">{{ avisos | length }} aviso(s).</p>
+{% else %}
+<div class="alerta alerta-info">No hay avisos con esos filtros.</div>
+{% endif %}
 {% endblock %}
