@@ -1,0 +1,37 @@
+/* app/modulos/reportes/static/reportes/reportes.css  —  Equipo E5
+   Solo acomodo y detalles propios. Colores SIEMPRE con variables de estilo.css. Prefijo: reportes-  */
+.reportes-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-5); max-width: 1000px; }
+.reportes-form { display: flex; flex-direction: column; gap: var(--espacio-4); }
+.reportes-form .btn { align-self: flex-start; }
+.reportes-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-3); }
+
+.reportes-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
+.reportes-acciones { display: flex; gap: var(--espacio-3); flex-wrap: wrap; }
+.reportes-indicadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--espacio-4); }
+.reportes-tutor { font: 600 18px/26px var(--font-titulos); margin-top: var(--espacio-2); }
+
+.reportes-num { text-align: center; }
+.reportes-tabla th.reportes-num { text-align: center; }
+.reportes-tabla td:nth-child(2) { min-width: 220px; }          /* que el nombre no se parta */
+.reportes-riesgo td { background: var(--falta-fondo) !important; }
+.reportes-total td { font-weight: 700; border-top: 2px solid var(--guinda-700); background: var(--superficie) !important; }
+
+.reportes-desliza { overflow-x: auto; border-radius: var(--radio-grande); }
+.reportes-dias th, .reportes-dias td { text-align: center; white-space: nowrap; }
+.reportes-dias th:first-child, .reportes-dias td:first-child { text-align: left; }
+.reportes-letra { padding: 0 8px; }
+.reportes-letra::before { display: none; }                     /* oculta el punto de la insignia */
+
+.reportes-dos { display: grid; grid-template-columns: 3fr 2fr; gap: var(--espacio-5); align-items: start; }
+.reportes-dos > div { display: flex; flex-direction: column; gap: var(--espacio-3); }
+.reportes-avisos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espacio-3); }
+.reportes-avisos .tarjeta { padding: var(--espacio-4); display: flex; flex-direction: column; gap: var(--espacio-2); }
+.reportes-aviso-cabeza { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-2); flex-wrap: wrap; }
+.reportes-envio-enviado { color: var(--puntual-texto); }
+.reportes-envio-fallido { color: var(--falta-texto); }
+.reportes-envio-pendiente { color: var(--retardo-texto); }
+
+@media (max-width: 720px) {
+  .reportes-opciones, .reportes-dos, .reportes-fechas { grid-template-columns: 1fr; }
+  .reportes-indicadores { grid-template-columns: repeat(2, 1fr); }
+}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{#  app/modulos/reportes/templates/reportes/grupo.html  —  Equipo E5 · Pantalla 14
+    La ruta grupo() manda r = reporte_grupo(grupo_id, desde, hasta) de armado.py, el MISMO diccionario
+    que usan el PDF y el Excel:
+      r.grupo          -> grupo_id, clave, nombre, carrera, turno
+      r.desde, r.hasta -> date               r.dias_con_registros -> número de fechas con registros
+      r.columnas_dias  -> [{"fecha": date, "etiqueta": "lun 23"}, ...]
+      r.filas          -> una por alumno: alumno_id, matricula, nombre_completo, un conteo por estatus
+                          (f["Puntual"], f["Retardo"]...), porcentaje, en_riesgo y
+                          dias = [{"estatus": "Puntual" o None, "letra": "P" o "-"}, ...]
+      r.totales        -> conteo por estatus del grupo + "porcentaje"
+      r.alumnos_riesgo -> las filas con en_riesgo = True
+    INSIGNIA, ESTATUS y porcentaje() llegan solos por el context_processor de routes.py.           #}
+{% block titulo %}Reporte {{ r.grupo.clave }}{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('reportes.static', filename='reportes/reportes.css') }}">{% endblock %}
+{% block contenido %}
+{% set args = {'grupo_id': r.grupo.grupo_id, 'desde': r.desde.isoformat(), 'hasta': r.hasta.isoformat()} %}
+<div class="reportes-encabezado">
+  <div>
+    <div class="rotulo-sec">Reporte por grupo</div>
+    <h1 class="display">Grupo {{ r.grupo.clave }} · {{ r.grupo.carrera }}</h1>
+    <div class="chico">Turno {{ r.grupo.turno }} · del {{ r.desde.strftime('%d/%m/%Y') }} al {{ r.hasta.strftime('%d/%m/%Y') }} · {{ r.dias_con_registros }} día(s) con registros</div>
+  </div>
+  <div class="reportes-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('reportes.index') }}">Cambiar filtros</a>
+    <a class="btn btn-secundario" href="{{ url_for('reportes.grupo', formato='excel', **args) }}">Exportar Excel</a>
+    <a class="btn btn-primario" href="{{ url_for('reportes.grupo', formato='pdf', **args) }}">Exportar PDF</a>
+  </div>
+</div>
+
+<div class="reportes-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Asistencia del grupo</div><div class="cifra">{{ porcentaje(r.totales.porcentaje) }}</div><div class="detalle">Días en que vinieron / días registrados</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Retardos</div><div class="cifra">{{ r.totales['Retardo'] }}</div><div class="detalle">En el periodo</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Faltas</div><div class="cifra">{{ r.totales['Falta'] }}</div><div class="detalle">{{ r.totales['Falta justificada'] }} justificada(s) aparte</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Alumnos en riesgo</div><div class="cifra">{{ r.alumnos_riesgo | length }}</div><div class="detalle">3 faltas o más</div></div>
+</div>
+
+{% if r.alumnos_riesgo %}
+<div class="alerta alerta-aviso"><span><strong>Alumnos en riesgo:</strong>
+  {% for f in r.alumnos_riesgo %}{{ f.nombre_completo }} ({{ f['Falta'] }} faltas){{ ', ' if not loop.last }}{% endfor %}. Conviene citar a su tutor.</span></div>
+{% endif %}
+
+<h2 class="titulo-2">Resumen por alumno</h2>
+<table class="tabla reportes-tabla">
+  <tr><th>Matrícula</th><th>Alumno</th>{% for e in ESTATUS %}<th class="reportes-num">{{ e }}</th>{% endfor %}<th class="reportes-num">% asistencia</th></tr>
+  {% for f in r.filas %}
+  <tr class="{{ 'reportes-riesgo' if f.en_riesgo }}">
+    <td>{{ f.matricula }}</td>
+    <td><a href="{{ url_for('reportes.alumno', alumno_id=f.alumno_id, desde=r.desde.isoformat(), hasta=r.hasta.isoformat()) }}"><strong>{{ f.nombre_completo }}</strong></a></td>
+    {% for e in ESTATUS %}<td class="reportes-num">{{ f[e] }}</td>{% endfor %}
+    <td class="reportes-num"><strong>{{ porcentaje(f.porcentaje) }}</strong></td>
+  </tr>
+  {% endfor %}
+  <tr class="reportes-total"><td></td><td>Total del grupo</td>{% for e in ESTATUS %}<td class="reportes-num">{{ r.totales[e] }}</td>{% endfor %}<td class="reportes-num">{{ porcentaje(r.totales.porcentaje) }}</td></tr>
+</table>
+
+<h2 class="titulo-2">Detalle por día</h2>
+{% if r.columnas_dias %}
+<div class="reportes-desliza">
+<table class="tabla reportes-dias">
+  <tr><th>Alumno</th>{% for c in r.columnas_dias %}<th>{{ c.etiqueta }}</th>{% endfor %}</tr>
+  {% for f in r.filas %}
+  <tr><td>{{ f.nombre_completo }}</td>
+    {% for d in f.dias %}<td>{% if d.estatus %}<span class="insignia {{ INSIGNIA[d.estatus] }} reportes-letra" title="{{ d.estatus }}">{{ d.letra }}</span>{% else %}<span class="chico">—</span>{% endif %}</td>{% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+</div>
+<p class="chico">P Puntual · R Retardo · F Falta · J Falta justificada · S Salida anticipada · — sin registro</p>
+{% else %}
+<div class="alerta alerta-info">No hay registros de asistencia de este grupo en el periodo.</div>
+{% endif %}
+{% endblock %}
