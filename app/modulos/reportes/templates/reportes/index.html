@@ -1,9 +1,67 @@
 {% extends "base.html" %}
+{#  app/modulos/reportes/templates/reportes/index.html  —  Equipo E5 · Pantalla 13
+    La ruta index() manda:
+      grupos  -> grupos_con_carrera(): grupo_id, clave, carrera, turno
+      alumnos -> alumnos_para_selector(): alumno_id, matricula, nombre, apellidos, grupo
+      desde, hasta -> texto 'AAAA-MM-DD' (del lunes de esta semana a hoy)                        #}
 {% block titulo %}Reportes{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('reportes.static', filename='reportes/reportes.css') }}">{% endblock %}
 {% block contenido %}
-<div class="rotulo-sec">Equipo E5</div>
-<h1 class="display">Reportes</h1>
-<div class="tarjeta">
-  <p>Módulo en construcción. Aquí va el trabajo del equipo E5.</p>
+<div>
+  <div class="rotulo-sec">Reportes</div>
+  <h1 class="display">Reportes de asistencia</h1>
 </div>
+
+<div class="reportes-opciones">
+  <form method="get" action="{{ url_for('reportes.grupo') }}" class="tarjeta reportes-form">
+    <div class="titulo-2">Por grupo</div>
+    <p class="chico">Resumen de cada alumno, detalle por día y alumnos en riesgo.</p>
+    <div class="campo">
+      <label for="grupo_id">Grupo</label>
+      <select id="grupo_id" name="grupo_id" required>
+        <option value="">Seleccione…</option>
+        {% for g in grupos %}<option value="{{ g.grupo_id }}">{{ g.clave }} · {{ g.carrera }} · {{ g.turno }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="reportes-fechas">
+      <div class="campo"><label for="desde-g">Desde</label><input id="desde-g" name="desde" type="date" value="{{ desde }}" required></div>
+      <div class="campo"><label for="hasta-g">Hasta</label><input id="hasta-g" name="hasta" type="date" value="{{ hasta }}" required></div>
+    </div>
+    <div class="campo">
+      <label for="formato-g">Formato</label>
+      <select id="formato-g" name="formato">
+        <option value="">Ver en pantalla</option>
+        <option value="pdf">Descargar PDF</option>
+        <option value="excel">Descargar Excel</option>
+      </select>
+    </div>
+    <button class="btn btn-primario" type="submit">Consultar grupo</button>
+  </form>
+
+  <form method="get" action="{{ url_for('reportes.alumno') }}" class="tarjeta reportes-form">
+    <div class="titulo-2">Individual</div>
+    <p class="chico">Historial de un alumno y los avisos de WhatsApp que recibió su tutor.</p>
+    <div class="campo">
+      <label for="alumno_id">Alumno</label>
+      <select id="alumno_id" name="alumno_id" required>
+        <option value="">Seleccione…</option>
+        {% for a in alumnos %}<option value="{{ a.alumno_id }}">{{ a.grupo }} · {{ a.apellidos }} {{ a.nombre }} · {{ a.matricula }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="reportes-fechas">
+      <div class="campo"><label for="desde-a">Desde</label><input id="desde-a" name="desde" type="date" value="{{ desde }}" required></div>
+      <div class="campo"><label for="hasta-a">Hasta</label><input id="hasta-a" name="hasta" type="date" value="{{ hasta }}" required></div>
+    </div>
+    <div class="campo">
+      <label for="formato-a">Formato</label>
+      <select id="formato-a" name="formato">
+        <option value="">Ver en pantalla</option>
+        <option value="pdf">Descargar PDF</option>
+        <option value="excel">Descargar Excel</option>
+      </select>
+    </div>
+    <button class="btn btn-secundario" type="submit">Consultar alumno</button>
+  </form>
+</div>
+<p class="ayuda">Por omisión se muestra la semana actual. El rango máximo es de 120 días.</p>
 {% endblock %}

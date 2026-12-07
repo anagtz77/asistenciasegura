@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{#  app/modulos/alertas/templates/alertas/prueba.html  —  Equipo E4 · Pantallas 11 y 12
+    La ruta prueba() manda:
+      modo      -> WHATSAPP_MODO          plantilla -> WHATSAPP_PLANTILLA
+      tipos     -> INCIDENCIAS            tipo      -> el tipo elegido ("Retardo" por omisión)
+      telefono  -> lo que escribió el usuario ("" la primera vez)
+      error     -> texto del error del teléfono, o None (si hay error, la ruta responde 400)
+      ejemplos  -> {tipo: armar_mensaje(tipo, "Ana Sofía Martínez López", hoy, "07:15")} de los 3 tipos  #}
+{% block titulo %}Mensajes y prueba de envío{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('alertas.static', filename='alertas/alertas.css') }}">{% endblock %}
+{% block contenido %}
+<div class="alertas-encabezado">
+  <div>
+    <div class="rotulo-sec">Alertas WhatsApp</div>
+    <h1 class="display">Mensajes y prueba de envío</h1>
+  </div>
+  <a class="btn btn-secundario" href="{{ url_for('alertas.index') }}">Volver al historial</a>
+</div>
+
+<div class="alertas-dos">
+  <div class="tarjeta alertas-config">
+    <div class="titulo-2">Configuración actual</div>
+    <dl>
+      <dt>Modo</dt><dd><strong>{{ modo }}</strong></dd>
+      {% if modo == 'plantilla' %}<dt>Plantilla</dt><dd><code>{{ plantilla }}</code></dd>{% endif %}
+    </dl>
+    <p class="ayuda">
+      {% if modo == 'simulado' %}No se conecta a Meta: el mensaje se escribe en la terminal de Flask y se guarda en el historial.
+      {% elif modo == 'texto' %}Mensaje libre: solo llega si ese teléfono le escribió al número de prueba en las últimas 24 horas.
+      {% else %}Plantilla aprobada por Meta: llega aunque el teléfono no haya escrito antes.{% endif %}
+    </p>
+    <p class="ayuda">El modo y el token se cambian en el archivo <code>.env</code> y luego se reinicia la app.</p>
+  </div>
+
+  <form method="post" class="tarjeta alertas-form">
+    <div class="titulo-2">Enviar un mensaje de prueba</div>
+    <div class="campo {{ 'con-error' if error }}">
+      <label for="telefono">Teléfono verificado en Meta</label>
+      <input id="telefono" name="telefono" value="{{ telefono }}" placeholder="5215512345678" inputmode="numeric">
+      <span class="ayuda">{{ error or 'Uno de los 5 números que la maestra dio de alta en el número de prueba.' }}</span>
+    </div>
+    <div class="campo">
+      <label for="tipo">Tipo de aviso</label>
+      <select id="tipo" name="tipo">{% for t in tipos %}<option {{ 'selected' if t == tipo }}>{{ t }}</option>{% endfor %}</select>
+    </div>
+    <button class="btn btn-primario" type="submit">Enviar prueba</button>
+  </form>
+</div>
+
+<h2 class="titulo-2">Así se ven los avisos</h2>
+<div class="alertas-ejemplos">
+  {% for tipo_ej, texto in ejemplos.items() %}
+  <div class="tarjeta">
+    <span class="insignia {{ INSIGNIA[tipo_ej] }}">{{ tipo_ej }}</span>
+    <div class="alertas-burbuja">{{ texto }}</div>
+    <div class="chico">{{ texto | length }} de 500 caracteres</div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+/* app/modulos/alertas/static/alertas/alertas.css  —  Equipo E4
+   Solo acomodo y detalles propios. Colores SIEMPRE con variables de estilo.css. Prefijo: alertas-  */
+.alertas-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
+.alertas-indicadores { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-4); }
+.alertas-filtros { display: flex; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; background: var(--fondo-200); padding: var(--espacio-4); border-radius: var(--radio-grande); }
+.alertas-filtros .campo { min-width: 170px; }
+.alertas-tabla td { vertical-align: top; }
+.alertas-mensaje { max-width: 320px; }
+.alertas-telefono { font-family: Consolas, "Courier New", monospace; font-size: 13px; white-space: nowrap; }
+.alertas-envio { font-weight: 700; font-size: 13px; }
+.alertas-envio-enviado { color: var(--puntual-texto); }
+.alertas-envio-fallido { color: var(--falta-texto); }
+.alertas-envio-pendiente { color: var(--retardo-texto); }
+
+.alertas-dos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-5); align-items: start; }
+.alertas-config dl { display: grid; grid-template-columns: auto 1fr; gap: var(--espacio-1) var(--espacio-4); margin: var(--espacio-3) 0; }
+.alertas-config dt { font-weight: 700; color: var(--tinta-suave); }
+.alertas-config dd { margin: 0; }
+.alertas-form { display: flex; flex-direction: column; gap: var(--espacio-4); }
+.alertas-ejemplos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-4); }
+.alertas-ejemplos .tarjeta { display: flex; flex-direction: column; gap: var(--espacio-3); align-items: flex-start; }
+.alertas-burbuja { background: var(--puntual-fondo); color: var(--tinta); padding: var(--espacio-3); border-radius: var(--radio-medio) var(--radio-medio) var(--radio-medio) 0; font-size: 14px; line-height: 20px; }
+
+@media (max-width: 720px) {
+  .alertas-indicadores, .alertas-dos, .alertas-ejemplos { grid-template-columns: 1fr; }
+}

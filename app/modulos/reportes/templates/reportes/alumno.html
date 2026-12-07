@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{#  app/modulos/reportes/templates/reportes/alumno.html  —  Equipo E5 · Pantalla 15
+    La ruta alumno() manda r = reporte_alumno(alumno_id, desde, hasta) de armado.py:
+      r.alumno     -> datos_alumno(): alumno_id, matricula, nombre, apellidos, grupo_id, grupo, carrera,
+                      tutor_nombre y telefono_whatsapp (o None)
+      r.tutor      -> texto con el nombre del tutor o "Sin tutor registrado"
+      r.desde, r.hasta -> date                  r.dias_registrados -> número de registros
+      r.conteo     -> {"Puntual": 3, "Retardo": 1, ...}    r.porcentaje -> 75.0 o None
+      r.historial  -> fecha, dia_nombre ("lun"), hora_entrada, hora_salida, estatus, origen
+      r.avisos     -> tipo, fecha_hora_envio, estatus_envio, mensaje
+    INSIGNIA, porcentaje(), enmascarar() y hhmm() llegan solos por el context_processor.
+    El teléfono del tutor SIEMPRE se muestra con enmascarar().                                      #}
+{% block titulo %}Reporte de {{ r.alumno.nombre }}{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('reportes.static', filename='reportes/reportes.css') }}">{% endblock %}
+{% block contenido %}
+{% set args = {'alumno_id': r.alumno.alumno_id, 'desde': r.desde.isoformat(), 'hasta': r.hasta.isoformat()} %}
+<div class="reportes-encabezado">
+  <div>
+    <div class="rotulo-sec">Reporte individual</div>
+    <h1 class="display">{{ r.alumno.nombre }} {{ r.alumno.apellidos }}</h1>
+    <div class="chico">Matrícula {{ r.alumno.matricula }} · Grupo {{ r.alumno.grupo }} · {{ r.alumno.carrera }} · del {{ r.desde.strftime('%d/%m/%Y') }} al {{ r.hasta.strftime('%d/%m/%Y') }}</div>
+  </div>
+  <div class="reportes-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('reportes.grupo', grupo_id=r.alumno.grupo_id, desde=r.desde.isoformat(), hasta=r.hasta.isoformat()) }}">Ver su grupo</a>
+    <a class="btn btn-secundario" href="{{ url_for('reportes.alumno', formato='excel', **args) }}">Exportar Excel</a>
+    <a class="btn btn-primario" href="{{ url_for('reportes.alumno', formato='pdf', **args) }}">Exportar PDF</a>
+  </div>
+</div>
+
+<div class="reportes-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Asistencia</div><div class="cifra">{{ porcentaje(r.porcentaje) }}</div><div class="detalle">{{ r.dias_registrados }} día(s) registrados</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Retardos</div><div class="cifra">{{ r.conteo['Retardo'] }}</div><div class="detalle">En el periodo</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Faltas</div><div class="cifra">{{ r.conteo['Falta'] }}</div><div class="detalle">{{ r.conteo['Falta justificada'] }} justificada(s)</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Tutor</div><div class="reportes-tutor">{{ r.tutor }}</div><div class="detalle">{{ enmascarar(r.alumno.telefono_whatsapp) }}</div></div>
+</div>
+
+{% if r.conteo['Falta'] >= 3 %}<div class="alerta alerta-aviso"><span><strong>Alumno en riesgo:</strong> {{ r.conteo['Falta'] }} faltas sin justificar en el periodo.</span></div>{% endif %}
+
+<div class="reportes-dos">
+  <div>
+    <h2 class="titulo-2">Historial</h2>
+    {% if r.historial %}
+    <table class="tabla">
+      <tr><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Estatus</th><th>Origen</th></tr>
+      {% for h in r.historial %}
+      <tr><td>{{ h.dia_nombre }} {{ h.fecha.strftime('%d/%m/%Y') }}</td><td>{{ hhmm(h.hora_entrada) }}</td><td>{{ hhmm(h.hora_salida) }}</td>
+          <td><span class="insignia {{ INSIGNIA[h.estatus] }}">{{ h.estatus }}</span></td><td>{{ h.origen or '—' }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<div class="alerta alerta-info">No hay registros en el periodo.</div>{% endif %}
+  </div>
+  <div>
+    <h2 class="titulo-2">Avisos de WhatsApp al tutor</h2>
+    {% if r.avisos %}
+    <ul class="reportes-avisos">
+      {% for v in r.avisos %}
+      <li class="tarjeta">
+        <div class="reportes-aviso-cabeza"><span class="insignia {{ INSIGNIA[v.tipo] }}">{{ v.tipo }}</span>
+          <span class="chico">{{ v.fecha_hora_envio.strftime('%d/%m/%Y %H:%M') if v.fecha_hora_envio else '—' }} · <strong class="reportes-envio-{{ v.estatus_envio | lower }}">{{ v.estatus_envio }}</strong></span></div>
+        <div class="chico">{{ v.mensaje }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<div class="alerta alerta-info">No se enviaron avisos en el periodo.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}
