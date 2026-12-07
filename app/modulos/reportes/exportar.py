@@ -71,6 +71,7 @@ def _tabla_pdf(pdf, encabezados, filas, anchos, alineacion=None):
             _dibujar_encabezado_tabla(pdf, encabezados, anchos, alineacion)
 
         relleno = True if idx % 2 == 1 else False
+        pdf.set_fill_color(*GRIS)          # renglones alternos en gris claro (si no, se quedan guinda)
         pdf.set_text_color(43, 27, 34)
         pdf.set_font("Helvetica", "", 8)
         for val, ancho, alin in zip(fila, anchos, alineacion):
