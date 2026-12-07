@@ -1,164 +1,67 @@
 {% extends "base.html" %}
-{% block titulo %}Avisos a padres de familia{% endblock %}
-
+{#  app/modulos/alertas/templates/alertas/index.html  —  Equipo E4 · Pantallas 9 y 10
+    La ruta index() manda:
+      modo          -> current_app.config["WHATSAPP_MODO"] ("simulado", "texto" o "plantilla")
+      fecha         -> date del filtro (hoy por omisión) o None si llegó mal escrita
+      ind           -> indicadores(fecha): {"Enviado": 3, "Fallido": 1, "Pendiente": 0}
+      avisos        -> listar_avisos(...): notificacion_id, fecha_hora_envio, alumno, grupo, matricula,
+                       tipo, telefono_whatsapp, mensaje, estatus_envio
+      tipos         -> INCIDENCIAS          estatus_envio -> ESTATUS_ENVIO
+      tipo, estatus, texto -> lo que llegó en los filtros (para dejarlo puesto)
+    INSIGNIA y enmascarar() ya llegan solos por el context_processor de routes.py.        #}
+{% block titulo %}Alertas WhatsApp{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('alertas.static', filename='alertas/alertas.css') }}">{% endblock %}
 {% block contenido %}
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4);">
+<div class="alertas-encabezado">
   <div>
-    <div class="rotulo-sec">ALERTAS WHATSAPP</div>
+    <div class="rotulo-sec">Alertas WhatsApp</div>
     <h1 class="display">Avisos a padres de familia</h1>
   </div>
+  {% if session.rol == 'Administrador' %}
+  <a class="btn btn-secundario" href="{{ url_for('alertas.prueba') }}">Mensajes y prueba de envío</a>
+  {% endif %}
 </div>
 
-{% with mensajes = get_flashed_messages(with_categories=true) %}
-{% if mensajes %}
-<div style="display: flex; flex-direction: column; gap: var(--espacio-2);">
-  {% for categoria, texto in mensajes %}
-  {% set clase_alerta = 'alerta-exito' if categoria in ('exito', 'success') else ('alerta-error' if categoria in ('error', 'danger') else ('alerta-aviso' if categoria in ('aviso', 'warning') else 'alerta-info')) %}
-  <div class="alerta {{ clase_alerta }}">
-    <span>{{ texto }}</span>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-{% endwith %}
-
-{% if modo == "simulado" %}
-<div class="alerta alerta-aviso">
-  <strong>Modo simulado.</strong> Los avisos se guardan en el historial, pero no salen a WhatsApp.
-</div>
+{% if modo == 'simulado' %}
+<div class="alerta alerta-aviso"><span><strong>Modo simulado.</strong> Los avisos se guardan en el historial, pero no salen a WhatsApp.</span></div>
 {% endif %}
 
-<div class="indicadores">
-  <div class="tarjeta indicador">
-    <div class="rotulo">ENVIADOS</div>
-    <div class="cifra">{{ indicadores.enviados if indicadores else 0 }}</div>
-    <div class="detalle">{{ fecha_indicadores or (filtros.fecha if filtros and filtros.fecha else '') }}</div>
-  </div>
-
-  <div class="tarjeta indicador">
-    <div class="rotulo">FALLIDOS</div>
-    <div class="cifra">{{ indicadores.fallidos if indicadores else 0 }}</div>
-    <div class="detalle">Se pueden reenviar</div>
-  </div>
-
-  <div class="tarjeta indicador">
-    <div class="rotulo">PENDIENTES</div>
-    <div class="cifra">{{ indicadores.pendientes if indicadores else 0 }}</div>
-    <div class="detalle">En proceso de envío</div>
-  </div>
+<div class="alertas-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Enviados</div><div class="cifra">{{ ind.get('Enviado', 0) }}</div><div class="detalle">{{ fecha.strftime('%d/%m/%Y') if fecha else 'Todas las fechas' }}</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Fallidos</div><div class="cifra">{{ ind.get('Fallido', 0) }}</div><div class="detalle">Se pueden reenviar</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Pendientes</div><div class="cifra">{{ ind.get('Pendiente', 0) }}</div><div class="detalle">En proceso de envío</div></div>
 </div>
 
-<form class="filtros" method="get" action="{{ url_for('alertas.index') }}">
-  <div class="campo">
-    <label for="filtro-fecha">Fecha</label>
-    <input id="filtro-fecha" type="date" name="fecha" value="{{ filtros.fecha if filtros else '' }}">
-  </div>
-
-  <div class="campo">
-    <label for="filtro-tipo">Tipo</label>
-    <select id="filtro-tipo" name="tipo">
-      <option value="">Todos</option>
-      {% for t in tipos_incidencia or ["Retardo", "Falta", "Salida anticipada"] %}
-      <option value="{{ t }}" {% if filtros and filtros.tipo == t %}selected{% endif %}>{{ t }}</option>
-      {% endfor %}
-    </select>
-  </div>
-
-  <div class="campo">
-    <label for="filtro-estatus">Envío</label>
-    <select id="filtro-estatus" name="estatus">
-      <option value="">Todos</option>
-      {% for e in estatus_envio or ["Enviado", "Fallido", "Pendiente"] %}
-      <option value="{{ e }}" {% if filtros and filtros.estatus == e %}selected{% endif %}>{{ e }}</option>
-      {% endfor %}
-    </select>
-  </div>
-
-  <div class="campo" style="flex: 1 1 180px;">
-    <label for="filtro-alumno">Alumno</label>
-    <input
-      id="filtro-alumno"
-      type="text"
-      name="texto"
-      placeholder="Nombre o matrícula"
-      value="{{ filtros.texto if filtros else '' }}"
-    >
-  </div>
-
-  <div class="campo" style="display: flex; flex-direction: row; align-items: flex-end; gap: var(--espacio-2);">
-    <button type="submit" class="btn btn-primario">Filtrar</button>
-    {% if filtros and (filtros.fecha or filtros.tipo or filtros.estatus or filtros.texto) %}
-    <a href="{{ url_for('alertas.index') }}" class="btn btn-secundario">Limpiar</a>
-    {% endif %}
-  </div>
+<form method="get" class="alertas-filtros">
+  <div class="campo"><label for="fecha">Fecha</label><input id="fecha" name="fecha" type="date" value="{{ fecha.isoformat() if fecha else '' }}"></div>
+  <div class="campo"><label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo"><option value="">Todos</option>{% for t in tipos %}<option {{ 'selected' if t == tipo }}>{{ t }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="estatus">Envío</label>
+    <select id="estatus" name="estatus"><option value="">Todos</option>{% for e in estatus_envio %}<option {{ 'selected' if e == estatus }}>{{ e }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="q">Alumno</label><input id="q" name="q" value="{{ texto }}" placeholder="Nombre o matrícula"></div>
+  <button class="btn btn-secundario" type="submit">Filtrar</button>
 </form>
 
-<table class="tabla">
-  <thead>
-    <tr>
-      <th>FECHA Y HORA</th>
-      <th>ALUMNO</th>
-      <th>TIPO</th>
-      <th>TUTOR</th>
-      <th>MENSAJE</th>
-      <th colspan="2">ENVÍO</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for aviso in avisos or [] %}
-    {% set estatus_lower = (aviso.estatus or 'pendiente')|lower %}
-    {% set tipo_clase = 'insignia-retardo' if aviso.tipo == 'Retardo' else ('insignia-falta' if aviso.tipo == 'Falta' else 'insignia-salida') %}
-    <tr>
-      <td style="white-space: nowrap; vertical-align: top;">
-        <div>{{ aviso.fecha or aviso.momento }}</div>
-        {% if aviso.hora %}
-        <div class="chico">{{ aviso.hora }}</div>
-        {% endif %}
-      </td>
-      <td style="vertical-align: top; max-width: 170px;">
-        <div><strong>{{ aviso.alumno_nombre }}</strong></div>
-        <div class="chico">{{ aviso.grupo }} · {{ aviso.matricula }}</div>
-      </td>
-      <td style="white-space: nowrap; vertical-align: top;">
-        <span class="insignia {{ tipo_clase }}">{{ aviso.tipo }}</span>
-      </td>
-      <td class="chico" style="white-space: nowrap; vertical-align: top; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;">
-        {{ enmascarar(aviso.telefono_tutor) if enmascarar else (aviso.telefono_tutor or "Sin teléfono") }}
-      </td>
-      <td class="chico" style="max-width: 340px; vertical-align: top;" title="{{ aviso.mensaje }}">{{ aviso.mensaje }}</td>
-      <td style="white-space: nowrap; font-weight: 700; vertical-align: top;">
-        {% if estatus_lower == "enviado" %}
-        <span style="color: var(--exito);">{{ aviso.estatus }}</span>
-        {% elif estatus_lower == "fallido" %}
-        <span style="color: var(--peligro);">{{ aviso.estatus }}</span>
-        {% else %}
-        <span style="color: var(--retardo-texto);">{{ aviso.estatus }}</span>
-        {% endif %}
-      </td>
-      <td style="white-space: nowrap; text-align: right; vertical-align: top;">
-        {% if estatus_lower != "enviado" %}
-        <form method="post" action="{{ url_for('alertas.reenviar', notificacion_id=aviso.id) }}" style="display: inline;">
-          {% if csrf_token is defined %}
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          {% endif %}
-          <button
-            type="submit"
-            class="btn btn-texto"
-            aria-label="Reenviar aviso a {{ aviso.alumno_nombre }}"
-          >Reenviar</button>
-        </form>
-        {% endif %}
-      </td>
-    </tr>
-    {% else %}
-    <tr>
-      <td colspan="7" class="chico" style="text-align: center;">No hay avisos registrados para los filtros seleccionados.</td>
-    </tr>
-    {% endfor %}
-  </tbody>
+{% if avisos %}
+<table class="tabla alertas-tabla">
+  <tr><th>Fecha y hora</th><th>Alumno</th><th>Tipo</th><th>Tutor</th><th>Mensaje</th><th>Envío</th><th></th></tr>
+  {% for a in avisos %}
+  <tr>
+    <td>{{ a.fecha_hora_envio.strftime('%d/%m/%Y %H:%M') }}</td>
+    <td><strong>{{ a.alumno }}</strong><div class="chico">{{ a.grupo }} · {{ a.matricula }}</div></td>
+    <td><span class="insignia {{ INSIGNIA[a.tipo] }}">{{ a.tipo }}</span></td>
+    <td class="alertas-telefono">{{ enmascarar(a.telefono_whatsapp) }}</td>
+    <td class="chico alertas-mensaje">{{ a.mensaje }}</td>
+    <td><span class="alertas-envio alertas-envio-{{ a.estatus_envio | lower }}">{{ a.estatus_envio }}</span></td>
+    <td>{% if a.estatus_envio != 'Enviado' %}
+      <form method="post" action="{{ url_for('alertas.reenviar', notificacion_id=a.notificacion_id) }}">
+        <button class="btn btn-texto" type="submit">Reenviar</button>
+      </form>{% endif %}</td>
+  </tr>
+  {% endfor %}
 </table>
-
-<div class="chico">
-  {{ (avisos|length) if avisos else 0 }} aviso(s).
-</div>
+<p class="chico">{{ avisos | length }} aviso(s).</p>
+{% else %}
+<div class="alerta alerta-info">No hay avisos con esos filtros.</div>
+{% endif %}
 {% endblock %}
