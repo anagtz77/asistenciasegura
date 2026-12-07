@@ -34,3 +34,5 @@ def armar_mensaje(tipo, alumno, fecha, hora=None):
     )
 
     return mensaje[:500]
+
+

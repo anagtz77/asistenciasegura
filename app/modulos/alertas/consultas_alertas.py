@@ -2,168 +2,77 @@
 # E4 es el ÚNICO equipo que escribe en notificacion. Solo LEE registro_asistencia, alumno y tutor.
 from app import db
 
-
-def _consultar_uno(sql, params=None):
-    res = db.session.execute(db.text(sql), params or {})
-    fila = res.mappings().first()
-    return dict(fila) if fila else None
-
-
-def _consultar_todos(sql, params=None):
-    res = db.session.execute(db.text(sql), params or {})
-    return [dict(fila) for fila in res.mappings().all()]
-
-
-def _ejecutar(sql, params=None):
-    res = db.session.execute(db.text(sql), params or {})
-    db.session.commit()
-    return res
-
-
 def datos_para_aviso(registro_id):
     """Registro + alumno + teléfono del tutor, o None."""
-    sql = """
-        SELECT
-            r.id AS registro_id,
-            r.alumno_id,
-            r.fecha,
-            r.hora_entrada,
-            r.hora_salida,
-            r.estatus AS estatus_asistencia,
-            a.nombre AS alumno_nombre,
-            a.matricula,
-            a.grupo,
-            t.telefono AS telefono_tutor
-        FROM registro_asistencia r
-        INNER JOIN alumno a ON a.id = r.alumno_id
-        LEFT JOIN tutor t ON t.id = a.tutor_id
-        WHERE r.id = :registro_id
-        LIMIT 1
-    """
-    return _consultar_uno(sql, {"registro_id": registro_id})
-
+    return db.consultar_uno(
+        """SELECT r.registro_id, r.alumno_id, r.fecha, r.hora_entrada, r.hora_salida, r.estatus,
+                  CONCAT(a.nombre, ' ', a.apellidos) AS alumno, t.telefono_whatsapp
+             FROM registro_asistencia r
+             JOIN alumno a ON a.alumno_id = r.alumno_id
+             LEFT JOIN tutor t ON t.tutor_id = a.tutor_id
+            WHERE r.registro_id = %s""",
+        (registro_id,),
+    )
 
 def aviso_existente(registro_id, tipo):
     """PI-08: un solo aviso por incidencia (mismo registro y mismo tipo)."""
-    sql = """
-        SELECT id
-        FROM notificacion
-        WHERE registro_id = :registro_id
-          AND tipo = :tipo
-        LIMIT 1
-    """
-    return _consultar_uno(sql, {"registro_id": registro_id, "tipo": tipo}) is not None
-
+    return db.consultar_uno(
+        "SELECT notificacion_id FROM notificacion WHERE registro_id = %s AND tipo = %s",
+        (registro_id, tipo),
+    )
 
 def insertar_aviso(alumno_id, registro_id, tipo, mensaje, momento):
-    sql = """
-        INSERT INTO notificacion (alumno_id, registro_id, tipo, mensaje, estatus, creado_en)
-        VALUES (:alumno_id, :registro_id, :tipo, :mensaje, 'Pendiente', :momento)
-    """
-    res = _ejecutar(
-        sql,
-        {
-            "alumno_id": alumno_id,
-            "registro_id": registro_id,
-            "tipo": tipo,
-            "mensaje": mensaje,
-            "momento": momento,
-        },
+    return db.ejecutar(
+        """INSERT INTO notificacion (alumno_id, registro_id, tipo, mensaje, fecha_hora_envio, estatus_envio)
+           VALUES (%s, %s, %s, %s, %s, 'Pendiente')""",
+        (alumno_id, registro_id, tipo, mensaje, momento),
     )
-    return res.lastrowid
-
 
 def actualizar_envio(notificacion_id, estatus, momento):
-    sql = """
-        UPDATE notificacion
-        SET estatus = :estatus,
-            enviado_en = :momento
-        WHERE id = :notificacion_id
-    """
-    _ejecutar(
-        sql,
-        {
-            "notificacion_id": notificacion_id,
-            "estatus": estatus,
-            "momento": momento,
-        },
+    db.ejecutar(
+        "UPDATE notificacion SET estatus_envio = %s, fecha_hora_envio = %s WHERE notificacion_id = %s",
+        (estatus, momento, notificacion_id),
     )
 
-
 def aviso_por_id(notificacion_id):
-    sql = """
-        SELECT
-            n.id,
-            n.alumno_id,
-            n.registro_id,
-            n.tipo,
-            n.mensaje,
-            n.estatus,
-            n.creado_en,
-            n.enviado_en,
-            a.nombre AS alumno_nombre,
-            a.matricula,
-            a.grupo,
-            t.telefono AS telefono_tutor
-        FROM notificacion n
-        INNER JOIN alumno a ON a.id = n.alumno_id
-        LEFT JOIN tutor t ON t.id = a.tutor_id
-        WHERE n.id = :notificacion_id
-        LIMIT 1
-    """
-    return _consultar_uno(sql, {"notificacion_id": notificacion_id})
-
+    return db.consultar_uno(
+        """SELECT n.*, CONCAT(a.nombre, ' ', a.apellidos) AS alumno, t.telefono_whatsapp
+             FROM notificacion n
+             JOIN alumno a ON a.alumno_id = n.alumno_id
+             LEFT JOIN tutor t ON t.tutor_id = a.tutor_id
+            WHERE n.notificacion_id = %s""",
+        (notificacion_id,),
+    )
 
 def indicadores(fecha):
-    sql = """
-        SELECT
-            COALESCE(SUM(CASE WHEN estatus = 'Enviado' THEN 1 ELSE 0 END), 0) AS enviados,
-            COALESCE(SUM(CASE WHEN estatus = 'Fallido' THEN 1 ELSE 0 END), 0) AS fallidos,
-            COALESCE(SUM(CASE WHEN estatus = 'Pendiente' THEN 1 ELSE 0 END), 0) AS pendientes
-        FROM notificacion
-        WHERE DATE(creado_en) = :fecha
-    """
-    fila = _consultar_uno(sql, {"fecha": fecha})
-    return fila or {"enviados": 0, "fallidos": 0, "pendientes": 0}
-
+    filas = db.consultar(
+        """SELECT estatus_envio, COUNT(*) AS total FROM notificacion
+            WHERE DATE(fecha_hora_envio) = %s GROUP BY estatus_envio""",
+        (fecha,),
+    )
+    return {f["estatus_envio"]: f["total"] for f in filas}
 
 def listar_avisos(fecha=None, tipo="", estatus="", texto=""):
-    sql = """
-        SELECT
-            n.id,
-            n.alumno_id,
-            n.registro_id,
-            n.tipo,
-            n.mensaje,
-            n.estatus,
-            n.creado_en,
-            n.enviado_en,
-            a.nombre AS alumno_nombre,
-            a.matricula,
-            a.grupo,
-            t.telefono AS telefono_tutor
-        FROM notificacion n
-        INNER JOIN alumno a ON a.id = n.alumno_id
-        LEFT JOIN tutor t ON t.id = a.tutor_id
-        WHERE 1 = 1
-    """
-    params = {}
-
+    sql = """SELECT n.notificacion_id, n.tipo, n.mensaje, n.fecha_hora_envio, n.estatus_envio,
+                    a.matricula, CONCAT(a.nombre, ' ', a.apellidos) AS alumno, g.clave AS grupo,
+                    t.telefono_whatsapp
+               FROM notificacion n
+               JOIN alumno a ON a.alumno_id = n.alumno_id
+               JOIN grupo g ON g.grupo_id = a.grupo_id
+               LEFT JOIN tutor t ON t.tutor_id = a.tutor_id
+              WHERE 1 = 1"""
+    parametros = []
     if fecha:
-        sql += " AND DATE(n.creado_en) = :fecha"
-        params["fecha"] = fecha
-
+        sql += " AND DATE(n.fecha_hora_envio) = %s"
+        parametros.append(fecha)
     if tipo:
-        sql += " AND n.tipo = :tipo"
-        params["tipo"] = tipo
-
+        sql += " AND n.tipo = %s"
+        parametros.append(tipo)
     if estatus:
-        sql += " AND n.estatus = :estatus"
-        params["estatus"] = estatus
-
-    if texto and texto.strip():
-        sql += " AND (a.nombre LIKE :texto OR a.matricula LIKE :texto OR n.mensaje LIKE :texto)"
-        params["texto"] = f"%{texto.strip()}%"
-
-    sql += " ORDER BY n.id DESC"
-    return _consultar_todos(sql, params)
+        sql += " AND n.estatus_envio = %s"
+        parametros.append(estatus)
+    if texto:
+        sql += " AND (a.nombre LIKE %s OR a.apellidos LIKE %s OR a.matricula LIKE %s)"
+        parametros += [f"%{texto}%"] * 3
+    sql += " ORDER BY n.fecha_hora_envio DESC LIMIT 200"
+    return db.consultar(sql, parametros)
