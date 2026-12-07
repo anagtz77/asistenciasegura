@@ -1,173 +1,67 @@
 {% extends "base.html" %}
+{#  app/modulos/reportes/templates/reportes/index.html  —  Equipo E5 · Pantalla 13
+    La ruta index() manda:
+      grupos  -> grupos_con_carrera(): grupo_id, clave, carrera, turno
+      alumnos -> alumnos_para_selector(): alumno_id, matricula, nombre, apellidos, grupo
+      desde, hasta -> texto 'AAAA-MM-DD' (del lunes de esta semana a hoy)                        #}
 {% block titulo %}Reportes{% endblock %}
-
-{% block estilos %}
-<style>
-  .reportes-encabezado {
-    margin-bottom: 1.25rem;
-    padding-bottom: 0.65rem;
-    border-bottom: 2px solid #b68b3e;
-  }
-  .reportes-encabezado h2 {
-    margin: 0;
-    color: #5b1227;
-    font-size: 1.5rem;
-  }
-  .reportes-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 1.5rem;
-    align-items: start;
-  }
-  .tarjeta-reporte {
-    background: #ffffff;
-    border: 1px solid #e2d9dc;
-    border-top: 4px solid #5b1227;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 4px 12px rgba(91, 18, 39, 0.08);
-  }
-  .tarjeta-cabecera {
-    background: linear-gradient(135deg, #5b1227 0%, #7d1d39 100%);
-    color: #fff8f0;
-    padding: 0.9rem 1.2rem;
-    border-bottom: 2px solid #b68b3e;
-  }
-  .tarjeta-cabecera h3 {
-    margin: 0;
-    font-size: 1.1rem;
-    font-weight: 600;
-    letter-spacing: 0.2px;
-  }
-  .tarjeta-cuerpo {
-    padding: 1.15rem 1.25rem 1.3rem;
-    background: #fcfafb;
-  }
-  .campo-form {
-    margin-bottom: 0.9rem;
-  }
-  .campo-form label {
-    display: block;
-    margin-bottom: 0.35rem;
-    font-weight: 600;
-    font-size: 0.9rem;
-    color: #3a262c;
-  }
-  .campo-form select,
-  .campo-form input[type="date"] {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0.5rem 0.65rem;
-    border: 1.5px solid #cbbbc0;
-    border-radius: 6px;
-    background-color: #ffffff;
-    color: #221619;
-    font-size: 0.92rem;
-    transition: border-color 0.2s, box-shadow 0.2s;
-  }
-  .campo-form select:focus,
-  .campo-form input[type="date"]:focus {
-    outline: none;
-    border-color: #5b1227;
-    box-shadow: 0 0 0 3px rgba(91, 18, 39, 0.14);
-  }
-  .btn-consultar {
-    width: 100%;
-    margin-top: 0.35rem;
-    padding: 0.6rem 1rem;
-    border: none;
-    border-radius: 6px;
-    background: linear-gradient(135deg, #5b1227 0%, #7d1d39 100%);
-    color: #ffffff;
-    font-weight: 600;
-    font-size: 0.95rem;
-    cursor: pointer;
-    box-shadow: 0 2px 6px rgba(91, 18, 39, 0.25);
-    transition: transform 0.12s, filter 0.15s;
-  }
-  .btn-consultar:hover {
-    filter: brightness(1.08);
-    transform: translateY(-1px);
-  }
-</style>
-{% endblock %}
-
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('reportes.static', filename='reportes/reportes.css') }}">{% endblock %}
 {% block contenido %}
-<div class="reportes-encabezado">
-  <h2>Reportes - {{ session.get('rol', '') }}</h2>
+<div>
+  <div class="rotulo-sec">Reportes</div>
+  <h1 class="display">Reportes de asistencia</h1>
 </div>
 
-<div class="reportes-grid">
-  <form action="{{ url_for('reportes.grupo') }}" method="get" class="tarjeta-reporte tarjeta-grupo">
-    <div class="tarjeta-cabecera">
-      <h3>Reporte por grupo</h3>
+<div class="reportes-opciones">
+  <form method="get" action="{{ url_for('reportes.grupo') }}" class="tarjeta reportes-form">
+    <div class="titulo-2">Por grupo</div>
+    <p class="chico">Resumen de cada alumno, detalle por día y alumnos en riesgo.</p>
+    <div class="campo">
+      <label for="grupo_id">Grupo</label>
+      <select id="grupo_id" name="grupo_id" required>
+        <option value="">Seleccione…</option>
+        {% for g in grupos %}<option value="{{ g.grupo_id }}">{{ g.clave }} · {{ g.carrera }} · {{ g.turno }}</option>{% endfor %}
+      </select>
     </div>
-    <div class="tarjeta-cuerpo">
-      <div class="campo-form">
-        <label for="grupo_id">Grupo:</label>
-        <select name="grupo_id" id="grupo_id" required>
-          <option value="">-- Selecciona un grupo --</option>
-          {% for g in grupos %}
-            <option value="{{ g.grupo_id }}">
-              {{ g.clave }}{% if g.carrera %} · {{ g.carrera }}{% endif %}{% if g.turno %} ({{ g.turno }}){% endif %}
-            </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="campo-form">
-        <label for="desde_grupo">Desde:</label>
-        <input type="date" name="desde" id="desde_grupo" value="{{ desde }}" required>
-      </div>
-      <div class="campo-form">
-        <label for="hasta_grupo">Hasta:</label>
-        <input type="date" name="hasta" id="hasta_grupo" value="{{ hasta }}" required>
-      </div>
-      <div class="campo-form">
-        <label for="formato_grupo">Formato:</label>
-        <select name="formato" id="formato_grupo">
-          <option value="">Ver en pantalla</option>
-          <option value="pdf">Descargar PDF</option>
-          <option value="excel">Descargar Excel</option>
-        </select>
-      </div>
-      <button type="submit" class="btn-consultar">Consultar grupo</button>
+    <div class="reportes-fechas">
+      <div class="campo"><label for="desde-g">Desde</label><input id="desde-g" name="desde" type="date" value="{{ desde }}" required></div>
+      <div class="campo"><label for="hasta-g">Hasta</label><input id="hasta-g" name="hasta" type="date" value="{{ hasta }}" required></div>
     </div>
+    <div class="campo">
+      <label for="formato-g">Formato</label>
+      <select id="formato-g" name="formato">
+        <option value="">Ver en pantalla</option>
+        <option value="pdf">Descargar PDF</option>
+        <option value="excel">Descargar Excel</option>
+      </select>
+    </div>
+    <button class="btn btn-primario" type="submit">Consultar grupo</button>
   </form>
 
-  <form action="{{ url_for('reportes.alumno') }}" method="get" class="tarjeta-reporte tarjeta-alumno">
-    <div class="tarjeta-cabecera">
-      <h3>Reporte por alumno</h3>
+  <form method="get" action="{{ url_for('reportes.alumno') }}" class="tarjeta reportes-form">
+    <div class="titulo-2">Individual</div>
+    <p class="chico">Historial de un alumno y los avisos de WhatsApp que recibió su tutor.</p>
+    <div class="campo">
+      <label for="alumno_id">Alumno</label>
+      <select id="alumno_id" name="alumno_id" required>
+        <option value="">Seleccione…</option>
+        {% for a in alumnos %}<option value="{{ a.alumno_id }}">{{ a.grupo }} · {{ a.apellidos }} {{ a.nombre }} · {{ a.matricula }}</option>{% endfor %}
+      </select>
     </div>
-    <div class="tarjeta-cuerpo">
-      <div class="campo-form">
-        <label for="alumno_id">Alumno:</label>
-        <select name="alumno_id" id="alumno_id" required>
-          <option value="">-- Selecciona un alumno --</option>
-          {% for a in alumnos %}
-            <option value="{{ a.alumno_id }}">
-              {{ a.matricula }} — {{ a.apellidos }} {{ a.nombre }}{% if a.grupo %} ({{ a.grupo }}){% endif %}
-            </option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="campo-form">
-        <label for="desde_alumno">Desde:</label>
-        <input type="date" name="desde" id="desde_alumno" value="{{ desde }}" required>
-      </div>
-      <div class="campo-form">
-        <label for="hasta_alumno">Hasta:</label>
-        <input type="date" name="hasta" id="hasta_alumno" value="{{ hasta }}" required>
-      </div>
-      <div class="campo-form">
-        <label for="formato_alumno">Formato:</label>
-        <select name="formato" id="formato_alumno">
-          <option value="">Ver en pantalla</option>
-          <option value="pdf">Descargar PDF</option>
-          <option value="excel">Descargar Excel</option>
-        </select>
-      </div>
-      <button type="submit" class="btn-consultar">Consultar alumno</button>
+    <div class="reportes-fechas">
+      <div class="campo"><label for="desde-a">Desde</label><input id="desde-a" name="desde" type="date" value="{{ desde }}" required></div>
+      <div class="campo"><label for="hasta-a">Hasta</label><input id="hasta-a" name="hasta" type="date" value="{{ hasta }}" required></div>
     </div>
+    <div class="campo">
+      <label for="formato-a">Formato</label>
+      <select id="formato-a" name="formato">
+        <option value="">Ver en pantalla</option>
+        <option value="pdf">Descargar PDF</option>
+        <option value="excel">Descargar Excel</option>
+      </select>
+    </div>
+    <button class="btn btn-secundario" type="submit">Consultar alumno</button>
   </form>
 </div>
+<p class="ayuda">Por omisión se muestra la semana actual. El rango máximo es de 120 días.</p>
 {% endblock %}
