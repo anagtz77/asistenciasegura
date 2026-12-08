@@ -1,13 +1,3 @@
-#enviar(telefono, texto, parametros=()) regresa (ok, detalle) y nunca lanza excepciones
-
-#POST a https://graph.facebook.com/{VERSION_GRAPH}/{WHATSAPP_PHONE_ID}/messages con 
-#Authorization: Bearer <token>, {"messaging_product": "whatsapp", "to": telefono} y type: 
-#"text" o type: "template". Si la plantilla no es hello_world, los parámetros van en components.
-
-#Con urllib.request de la biblioteca estándar, así no se agrega otra dependencia. Espera máximo 10 s. 
-
-#Respuesta correcta: messages[0].id (empieza con wamid.). Si Meta responde con error (HTTPError), se lee 
-#error.code y error.message para mostrarlos; si no hay internet, "Sin conexión con Meta". 
 # app/modulos/alertas/whatsapp.py  —  Equipo E4
 # Cliente MUY pequeño de la WhatsApp Cloud API de Meta. Usa solo la biblioteca estándar (urllib).
 #
@@ -21,96 +11,45 @@ import urllib.request
 
 from flask import current_app
 
-VERSION_GRAPH = "v23.0"  # la versión que muestra Meta en "API Setup"; cámbiala si allá dice otra
-
-def _construir_payload(modo, telefono, texto, parametros, plantilla, idioma):
-    base = {
-        "messaging_product": "whatsapp",
-        "to": str(telefono).strip(),
-    }
-
-    if modo == "texto":
-        return {
-            **base,
-            "type": "text",
-            "text": {"body": texto},
-        }
-
-    if modo == "plantilla":
-        template = {
-            "name": plantilla,
-            "language": {"code": idioma},
-        }
-        if plantilla != "hello_world" and parametros:
-            template["components"] = [
-                {
-                    "type": "body",
-                    "parameters": [{"type": "text", "text": str(p)} for p in parametros],
-                }
-            ]
-        return {
-            **base,
-            "type": "template",
-            "template": template,
-        }
-
-    raise ValueError(f"Modo de WhatsApp no soportado: {modo}")
-
+VERSION_GRAPH = "v23.0"   # la versión que muestra Meta en "API Setup"; cámbiala si allá dice otra
 
 def enviar(telefono, texto, parametros=()):
     """Manda un mensaje. Devuelve (ok, detalle). NUNCA lanza excepciones: el que llama decide qué hacer."""
+    cfg = current_app.config
+    modo = cfg.get("WHATSAPP_MODO", "simulado")
+
+    if modo == "simulado":
+        current_app.logger.warning("[WhatsApp simulado] a %s: %s", telefono, texto)
+        print(f"[WhatsApp simulado] a {telefono}: {texto}", flush=True)
+        return True, "simulado"
+
+    if not cfg.get("WHATSAPP_TOKEN") or not cfg.get("WHATSAPP_PHONE_ID"):
+        return False, "Faltan WHATSAPP_TOKEN o WHATSAPP_PHONE_ID en el .env"
+
+    cuerpo = {"messaging_product": "whatsapp", "to": telefono}
+    if modo == "plantilla":
+        plantilla = {"name": cfg["WHATSAPP_PLANTILLA"], "language": {"code": cfg["WHATSAPP_IDIOMA"]}}
+        if parametros and cfg["WHATSAPP_PLANTILLA"] != "hello_world":   # hello_world no lleva variables
+            plantilla["components"] = [{"type": "body",
+                                        "parameters": [{"type": "text", "text": str(p)} for p in parametros]}]
+        cuerpo.update(type="template", template=plantilla)
+    else:
+        cuerpo.update(type="text", text={"body": texto})
+
+    peticion = urllib.request.Request(
+        f"https://graph.facebook.com/{VERSION_GRAPH}/{cfg['WHATSAPP_PHONE_ID']}/messages",
+        data=json.dumps(cuerpo).encode(), method="POST",
+        headers={"Authorization": f"Bearer {cfg['WHATSAPP_TOKEN']}", "Content-Type": "application/json"},
+    )
     try:
-        cfg = current_app.config
-        modo = (cfg.get("WHATSAPP_MODO") or "simulado").strip().lower()
-
-        if modo == "simulado":
-            print(f"[WHATSAPP SIMULADO] para={telefono} | params={list(parametros)} | texto={texto}")
-            return True, "simulado"
-
-        token = cfg.get("WHATSAPP_TOKEN", "").strip()
-        phone_id = str(cfg.get("WHATSAPP_PHONE_ID", "")).strip()
-        plantilla = (cfg.get("WHATSAPP_PLANTILLA") or "hello_world").strip()
-        idioma = (cfg.get("WHATSAPP_IDIOMA") or ("en_US" if plantilla == "hello_world" else "es_MX")).strip()
-
-        if not token or not phone_id:
-            return False, "Falta WHATSAPP_TOKEN o WHATSAPP_PHONE_ID en la configuración"
-
-        payload = _construir_payload(modo, telefono, texto, parametros, plantilla, idioma)
-        url = f"https://graph.facebook.com/{VERSION_GRAPH}/{phone_id}/messages"
-        data = json.dumps(payload).encode("utf-8")
-
-        req = urllib.request.Request(
-            url,
-            data=data,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            cuerpo = resp.read().decode("utf-8", errors="replace")
-            datos = json.loads(cuerpo) if cuerpo else {}
-            mensajes = datos.get("messages") or []
-            wamid = mensajes[0].get("id") if mensajes else ""
-            if wamid:
-                return True, wamid
-            return False, "Respuesta de Meta sin messages[0].id"
-
-    except urllib.error.HTTPError as err:
-        cuerpo_err = err.read().decode("utf-8", errors="replace")
+        with urllib.request.urlopen(peticion, timeout=10) as respuesta:
+            datos = json.loads(respuesta.read().decode())
+        return True, datos["messages"][0]["id"]          # wamid.… = Meta lo aceptó
+    except urllib.error.HTTPError as error:              # Meta contestó con un error (token vencido, número no permitido…)
         try:
-            err_json = json.loads(cuerpo_err)
-            meta_err = err_json.get("error") or {}
-            codigo = meta_err.get("code", err.code)
-            mensaje = meta_err.get("message") or err.reason
-            return False, f"HTTPError {codigo}: {mensaje}"
-        except Exception:
-            return False, f"HTTPError {err.code}: {err.reason}"
-
-    except urllib.error.URLError:
-        return False, "Sin conexión con Meta"
-
-    except Exception as exc:
-        return False, f"Error inesperado: {exc}"
+            detalle = json.loads(error.read().decode())["error"]
+            return False, f"{detalle.get('code')}: {detalle.get('message')}"
+        except Exception:                                # noqa: BLE001
+            return False, f"HTTP {error.code}"
+    except Exception as error:                           # noqa: BLE001  sin internet, tiempo agotado…
+        return False, f"Sin conexión con Meta: {error}"

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{#  app/modulos/rfid_panel/templates/rfid_panel/monitor.html  —  Equipo E3 · Pantalla 5
+    La ruta monitor() solo pinta la página y manda:
+      hoy     -> ahora()
+      resumen -> resumen_de_hoy(hoy.date()): {"Puntual": 8, "Retardo": 2, ...}
+    Lo demás lo trae monitor.js cada 2 segundos. Las URL van en data-url (con url_for):
+    el JavaScript NO escribe rutas a mano.                                                     #}
+{% block titulo %}Monitor de carriles{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('rfid_panel.static', filename='rfid_panel/rfid_panel.css') }}">{% endblock %}
+{% block contenido %}
+<div class="rfid-encabezado">
+  <div>
+    <div class="rotulo-sec">Credenciales RFID</div>
+    <h1 class="display">Monitor de carriles</h1>
+    <div class="chico">{{ hoy.strftime('%d/%m/%Y') }} · se actualiza solo cada 2 segundos · <span id="hora-servidor">—</span></div>
+  </div>
+  <div class="rfid-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('rfid_panel.prestamo') }}">Tarjetas de préstamo</a>
+    <form method="post" action="{{ url_for('rfid_api.cerrar_el_dia') }}" data-confirmar="¿Cerrar el día? A quien no pasó su credencial se le registrará Falta y se avisará a su tutor.">
+      <button class="btn btn-peligro" type="submit">Cerrar el día</button>
+    </form>
+  </div>
+</div>
+
+<div id="carriles" class="rfid-carriles" data-url="{{ url_for('rfid_api.ver_carriles') }}">
+  <div class="alerta alerta-info">Esperando el primer latido de un lector…</div>
+</div>
+
+<div class="rfid-indicadores" id="resumen" data-url="{{ url_for('rfid_panel.monitor_resumen') }}">
+  {% for e in ['Puntual', 'Retardo', 'Salida anticipada', 'Falta'] %}
+  <div class="tarjeta indicador"><div class="rotulo">{{ e }}</div><div class="cifra" data-estatus="{{ e }}">{{ resumen.get(e, 0) }}</div><div class="detalle">hoy</div></div>
+  {% endfor %}
+</div>
+
+<h2 class="titulo-2">Lecturas en vivo</h2>
+<table class="tabla rfid-vivo">
+  <thead><tr><th>Hora</th><th>Carril</th><th>Alumno o tarjeta</th><th>Resultado</th><th>Origen</th></tr></thead>
+  <tbody id="lecturas" data-url="{{ url_for('rfid_api.ver_eventos') }}">
+    <tr class="rfid-vacio"><td colspan="5">Todavía no hay lecturas desde que se abrió esta pantalla.</td></tr>
+  </tbody>
+</table>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('rfid_panel.static', filename='rfid_panel/confirmar.js') }}"></script>
+<script src="{{ url_for('rfid_panel.static', filename='rfid_panel/monitor.js') }}"></script>
+{% endblock %}
