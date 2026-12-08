@@ -1,392 +1,168 @@
-
-# app/modulos/rfid_panel/routes.py
-# Equipo 3 - AsistenciaSegura-CECyTEM
-# Panel de credenciales, monitor y tarjetas de préstamo.
-
-from flask import (
-    Blueprint, abort, flash, redirect,
-    render_template, request, url_for, jsonify
-)
-
+# app/modulos/rfid_panel/routes.py  —  Equipo E3: Panel de credenciales, monitor y préstamos
+# Este archivo es de E3. Solo E3 lo modifica. Todas las rutas: solo Administrador.
+import pymysql
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+ 
 from app.comun.auth import rol_requerido
 from app.comun.consultas import ESTATUS, INSIGNIA, grupos_con_carrera
-from app.comun.tiempo import ahora
-
+from app.comun.tiempo import ahora   # hora de México (archivo de la maestra)
+ 
 from . import consultas_credenciales as q
-from .validaciones import (
-    limpiar_uid,
-    validar_uid,
-    validar_etiqueta
-)
-
-
-bp = Blueprint(
-    "rfid_panel",
-    __name__,
-    template_folder="templates",
-    static_folder="static",
-    static_url_path="/static/rfid_panel"
-)
-
+from .validaciones import limpiar_uid, validar_uid
+ 
+bp = Blueprint("rfid_panel", __name__,
+               template_folder="templates", static_folder="static",
+               static_url_path="/static/rfid_panel")
+ 
 ESTATUS_CREDENCIAL = ("Activa", "Extraviada", "Inactiva")
-
-
+ 
 @bp.context_processor
 def datos_para_plantillas():
-    return {
-        "INSIGNIA": INSIGNIA,
-        "ESTATUS": ESTATUS
-    }
-
-
-# ==========================================================
-# FUNCIONES AUXILIARES
-# ==========================================================
-
-def misma_fecha(valor, fecha):
-    """Compara fechas aunque MySQL devuelva date o texto."""
-
-    if valor is None:
-        return False
-
-    return str(valor)[:10] == fecha.isoformat()
-
-
-# ==========================================================
-# CREDENCIALES
-# ==========================================================
-
+    return {"INSIGNIA": INSIGNIA, "ESTATUS": ESTATUS}
+ 
+# ---------------------------------------------------------------- Credenciales
 @bp.route("/")
 @rol_requerido("Administrador")
 def index():
-
-    texto = request.args.get("buscar", "").strip()
-    grupo_id = request.args.get("grupo_id")
+    texto = request.args.get("q", "").strip()
+    grupo_id = request.args.get("grupo_id", type=int)
     estatus = request.args.get("estatus", "")
-
-    credenciales = q.listar_credenciales(
-        texto=texto,
-        grupo_id=grupo_id,
-        estatus=estatus
-    )
-
-    datos = q.indicadores()
-    grupos = grupos_con_carrera()
-
-    fecha = ahora().date()
-
-    alumnos_sin_credencial = q.alumnos_sin_credencial()
-    tarjetas = q.tarjetas_prestamo(fecha)
-
-    prestamos_hoy = sum(
-        1 for tarjeta in tarjetas
-        if int(tarjeta.get("activa") or 0) == 1
-        and misma_fecha(tarjeta.get("fecha_prestamo"), fecha)
-    )
-
+    if estatus not in ESTATUS_CREDENCIAL:
+        estatus = ""
     return render_template(
         "rfid_panel/index.html",
-        credenciales=credenciales,
-        indicadores=datos,
-        grupos=grupos,
-        buscar=texto,
-        grupo_id=grupo_id,
-        estatus=estatus,
-        alumnos_sin_credencial=len(alumnos_sin_credencial),
-        prestamos_hoy=prestamos_hoy
+        credenciales=q.listar_credenciales(texto, grupo_id, estatus),
+        ind=q.indicadores(), grupos=grupos_con_carrera(),
+        texto=texto, grupo_id=grupo_id, estatus=estatus, opciones_estatus=ESTATUS_CREDENCIAL,
     )
-
-
-# ==========================================================
-# DAR DE ALTA CREDENCIAL
-# ==========================================================
-
+ 
 @bp.route("/nueva", methods=["GET", "POST"])
 @rol_requerido("Administrador")
 def nueva():
-
-    alumnos = q.alumnos_sin_credencial()
-
+    datos, errores = {}, {}
     if request.method == "POST":
-
-        alumno_id = request.form.get("alumno_id")
-        uid = request.form.get("uid", "")
-
-        try:
-            if not alumno_id:
-                raise ValueError("Selecciona un alumno.")
-
-            uid = validar_uid(uid)
-
-            q.crear_credencial(
-                alumno_id,
-                uid,
-                ahora().date()
-            )
-
-            flash("Credencial registrada correctamente.", "exito")
+        datos = {"alumno_id": request.form.get("alumno_id", type=int),
+                 "uid": limpiar_uid(request.form.get("uid"))}
+        if datos["alumno_id"] not in {a["alumno_id"] for a in q.alumnos_sin_credencial()}:
+            errores["alumno_id"] = "Seleccione un alumno que todavía no tenga credencial."
+        error_uid = validar_uid(datos["uid"])
+        if error_uid:
+            errores["uid"] = error_uid
+        if not errores:
+            q.crear_credencial(datos["alumno_id"], datos["uid"], ahora().date())
+            flash(f"Credencial {datos['uid']} registrada. Ya se puede pasar por el lector.", "exito")
             return redirect(url_for("rfid_panel.index"))
-
-        except ValueError as error:
-            flash(str(error), "error")
-            return redirect(url_for("rfid_panel.nueva"))
-
-    return render_template(
-        "rfid_panel/formulario.html",
-        alumno=None,
-        alumnos=alumnos,
-        credencial=None,
-        modo="nueva"
-    )
-
-
-# ==========================================================
-# REPONER CREDENCIAL
-# ==========================================================
-
+        flash("Revise los campos marcados.", "error")
+    return render_template("rfid_panel/formulario.html", modo="nueva", datos=datos, errores=errores,
+                           alumnos=q.alumnos_sin_credencial()), (400 if errores else 200)
+ 
 @bp.route("/<int:credencial_id>/reponer", methods=["GET", "POST"])
 @rol_requerido("Administrador")
 def reponer(credencial_id):
-
-    credencial = q.credencial_por_id(credencial_id)
-
-    if not credencial:
-        abort(404)
-
+    credencial = q.credencial_por_id(credencial_id) or abort(404)
+    datos, errores = {}, {}
     if request.method == "POST":
-
-        uid = request.form.get("uid", "")
-
-        try:
-            uid = validar_uid(
-                uid,
-                excepto=credencial_id
-            )
-
-            q.reponer_credencial(
-                credencial_id,
-                uid,
-                ahora().date()
-            )
-
-            flash("Credencial repuesta correctamente.", "exito")
+        datos = {"uid": limpiar_uid(request.form.get("uid"))}
+        error_uid = validar_uid(datos["uid"], excepto_credencial_id=credencial_id)
+        if not error_uid and datos["uid"] == credencial["uid_rfid"]:
+            error_uid = "Es la misma tarjeta. Pase la tarjeta NUEVA por el lector."
+        if error_uid:
+            errores["uid"] = error_uid
+            flash("Revise los campos marcados.", "error")
+        else:
+            q.reponer_credencial(credencial_id, datos["uid"], ahora().date())
+            flash(f"Credencial de {credencial['alumno']} repuesta. La tarjeta anterior ya no sirve.", "exito")
             return redirect(url_for("rfid_panel.index"))
-
-        except ValueError as error:
-            flash(str(error), "error")
-            return redirect(
-                url_for("rfid_panel.reponer", credencial_id=credencial_id)
-            )
-
-    return render_template(
-        "rfid_panel/formulario.html",
-        alumno=credencial,
-        alumnos=[],
-        credencial=credencial,
-        modo="reponer"
-    )
-
-
-# ==========================================================
-# CAMBIAR ESTATUS
-# ==========================================================
-
+    return render_template("rfid_panel/formulario.html", modo="reponer", credencial=credencial,
+                           datos=datos, errores=errores), (400 if errores else 200)
+ 
 @bp.route("/<int:credencial_id>/estatus", methods=["POST"])
 @rol_requerido("Administrador")
 def cambiar_estatus(credencial_id):
-
-    estatus = request.form.get("estatus", "")
-
+    credencial = q.credencial_por_id(credencial_id) or abort(404)
+    estatus = request.form.get("estatus")
     if estatus not in ESTATUS_CREDENCIAL:
         abort(400)
-
-    credencial = q.credencial_por_id(credencial_id)
-
-    if not credencial:
-        abort(404)
-
     q.cambiar_estatus(credencial_id, estatus)
-
-    flash("Estatus actualizado correctamente.", "exito")
-
-    return redirect(url_for("rfid_panel.index"))
-
-
-# ==========================================================
-# MONITOR DE CARRILES
-# ==========================================================
-
+    flash(f"Credencial de {credencial['alumno']}: {estatus}.", "exito")
+    return redirect(request.referrer or url_for("rfid_panel.index"))
+ 
+# ---------------------------------------------------------------- Monitor (PI-06)
 @bp.route("/monitor")
 @rol_requerido("Administrador")
 def monitor():
-
-    return render_template("rfid_panel/monitor.html")
-
-
+    return render_template("rfid_panel/monitor.html", resumen=q.resumen_de_hoy(ahora().date()), hoy=ahora())
+ 
 @bp.route("/monitor/resumen")
 @rol_requerido("Administrador")
 def monitor_resumen():
-
-    fecha = ahora().date()
-    resumen = q.resumen_de_hoy(fecha)
-
-    return jsonify(resumen or {})
-
-
-# ==========================================================
-# TARJETAS DE PRÉSTAMO
-# ==========================================================
+    """JSON con el conteo del día; el monitor lo vuelve a pedir cada pocos segundos."""
+    return {"resumen": q.resumen_de_hoy(ahora().date())}
+ 
+# ---------------------------------------------------------------- Tarjetas de préstamo (PI-11, PI-12)
+def _pintar_prestamo(datos, errores):
+    """Pinta la Pantalla 6. La usan prestamo() y prestamo_nueva() cuando el alta del lote trae errores."""
+    hoy = ahora()
+    return render_template("rfid_panel/prestamo.html", hoy=hoy, tarjetas=q.tarjetas_prestamo(hoy.date()),
+                           alumnos=q.alumnos_activos(), datos=datos, errores=errores), (400 if errores else 200)
 
 @bp.route("/prestamo")
 @rol_requerido("Administrador")
 def prestamo():
-
-    fecha = ahora().date()
-
-    tarjetas = q.tarjetas_prestamo(fecha)
-    alumnos = q.alumnos_activos()
-
-    return render_template(
-        "rfid_panel/prestamo.html",
-        tarjetas=tarjetas,
-        alumnos=alumnos,
-        fecha=fecha
-    )
-
-
-# ==========================================================
-# REALIZAR PRÉSTAMO
-# ==========================================================
-
+    return _pintar_prestamo({}, {})
+ 
 @bp.route("/prestamo/prestar", methods=["POST"])
 @rol_requerido("Administrador")
 def prestamo_prestar():
-
-    prestamo_id = request.form.get("prestamo_id")
-    alumno_id = request.form.get("alumno_id")
-
-    if not prestamo_id or not alumno_id:
-        flash("Selecciona un alumno y una tarjeta.", "error")
-        return redirect(url_for("rfid_panel.prestamo"))
-
-    fecha = ahora().date()
-
-    try:
-
-        tarjetas = q.tarjetas_prestamo(fecha)
-
-        for tarjeta in tarjetas:
-
-            if (
-                str(tarjeta.get("alumno_id")) == str(alumno_id)
-                and misma_fecha(tarjeta.get("fecha_prestamo"), fecha)
-                and int(tarjeta.get("activa") or 0) == 1
-            ):
-                flash("El alumno ya tiene un préstamo hoy.", "error")
-                return redirect(url_for("rfid_panel.prestamo"))
-
-        resultado = q.prestar(
-            prestamo_id,
-            alumno_id,
-            fecha
-        )
-
-        if not resultado:
-            flash(
-                "La tarjeta ya está prestada o no está disponible.",
-                "error"
-            )
+    hoy = ahora().date()
+    alumno_id = request.form.get("alumno_id", type=int)
+    prestamo_id = request.form.get("prestamo_id", type=int)
+    if alumno_id not in {a["alumno_id"] for a in q.alumnos_activos()} or not prestamo_id:
+        flash("Seleccione el alumno y una tarjeta libre.", "error")
+    else:
+        try:
+            prestada = q.prestar(prestamo_id, alumno_id, hoy)
+        except pymysql.err.IntegrityError:          # UNIQUE (alumno_id, fecha_prestamo)
+            flash("Ese alumno ya tiene una tarjeta de préstamo hoy.", "error")
         else:
-            flash("Préstamo realizado correctamente.", "exito")
-
-    except ValueError as error:
-        flash(str(error), "error")
-
-    except Exception:
-        flash("No fue posible realizar el préstamo.", "error")
-
+            if prestada:
+                flash("Tarjeta prestada. Sirve solo hoy: pídale que la devuelva al salir.", "exito")
+            else:
+                flash("Esa tarjeta ya está prestada hoy. Elija otra.", "error")
     return redirect(url_for("rfid_panel.prestamo"))
-
-
-# ==========================================================
-# DEVOLVER TARJETA
-# ==========================================================
-
+ 
 @bp.route("/prestamo/<int:prestamo_id>/devolver", methods=["POST"])
 @rol_requerido("Administrador")
 def prestamo_devolver(prestamo_id):
-
-    try:
-        resultado = q.devolver(prestamo_id)
-
-        if resultado:
-            flash("Tarjeta devuelta correctamente.", "exito")
-        else:
-            flash("La tarjeta no existe o ya fue devuelta.", "error")
-
-    except Exception:
-        flash("No fue posible devolver la tarjeta.", "error")
-
+    q.devolver(prestamo_id)
+    flash("Tarjeta devuelta: ya está libre.", "exito")
     return redirect(url_for("rfid_panel.prestamo"))
-
-
-# ==========================================================
-# DAR DE BAJA TARJETA
-# ==========================================================
-
+ 
 @bp.route("/prestamo/<int:prestamo_id>/baja", methods=["POST"])
 @rol_requerido("Administrador")
 def prestamo_baja(prestamo_id):
-
-    try:
-        resultado = q.baja_prestamo(prestamo_id)
-
-        if resultado:
-            flash("Tarjeta dada de baja correctamente.", "exito")
-        else:
-            flash("No fue posible dar de baja la tarjeta.", "error")
-
-    except ValueError as error:
-        flash(str(error), "error")
-
-    except Exception:
-        flash("Ocurrió un error al dar de baja la tarjeta.", "error")
-
+    q.baja_prestamo(prestamo_id)
+    flash("Tarjeta dada de baja. El lector ya no la acepta.", "exito")
     return redirect(url_for("rfid_panel.prestamo"))
-
-
-# ==========================================================
-# REGISTRAR NUEVA TARJETA DE PRÉSTAMO
-# ==========================================================
-
+ 
 @bp.route("/prestamo/nueva", methods=["POST"])
 @rol_requerido("Administrador")
 def prestamo_nueva():
-
-    etiqueta = request.form.get("etiqueta", "")
-    uid = request.form.get("uid", "")
-
+    datos = {"etiqueta": request.form.get("etiqueta", "").strip().upper(),
+             "uid": limpiar_uid(request.form.get("uid"))}
+    errores = {}
+    if not datos["etiqueta"] or len(datos["etiqueta"]) > 10:
+        errores["etiqueta"] = "Escriba la etiqueta de la tarjeta (máximo 10 caracteres), por ejemplo P-04."
+    error_uid = validar_uid(datos["uid"])
+    if error_uid:
+        errores["uid"] = error_uid
+    if errores:
+        flash("Revise los campos marcados.", "error")
+        return _pintar_prestamo(datos, errores)
     try:
-
-        etiqueta = validar_etiqueta(etiqueta)
-        uid = validar_uid(uid)
-
-        q.crear_tarjeta_prestamo(
-            etiqueta,
-            uid
-        )
-
-        flash(
-            "Tarjeta de préstamo registrada correctamente.",
-            "exito"
-        )
-
-    except ValueError as error:
-
-        flash(str(error), "error")
-
-    except Exception:
-
-        flash("No fue posible registrar la tarjeta.", "error")
-
+        q.crear_tarjeta_prestamo(datos["etiqueta"], datos["uid"])
+    except pymysql.err.IntegrityError:              # etiqueta o UID repetidos
+        flash("Ya existe una tarjeta con esa etiqueta o ese UID.", "error")
+        return _pintar_prestamo(datos, {"etiqueta": "Revise que la etiqueta no esté repetida."})
+    flash(f"Tarjeta {datos['etiqueta']} agregada al lote.", "exito")
     return redirect(url_for("rfid_panel.prestamo"))

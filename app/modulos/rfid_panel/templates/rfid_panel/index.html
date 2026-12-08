@@ -1,283 +1,78 @@
-
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Credenciales | AsistenciaSegura</title>
-
-    <!-- ESTILOS OFICIALES -->
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/estilo.css') }}">
-
-    <!-- ESTILOS DEL PANEL RFID -->
-    <link rel="stylesheet"
-          href="{{ url_for('rfid_panel.static', filename='rfid_panel/rfid_panel.css') }}">
-</head>
-
-<body>
-
-<div class="app">
-
-    <header class="encabezado">
-        <div class="marca">
-            AsistenciaSegura
-            <small>CECyTEM | Credenciales RFID/QR</small>
-        </div>
-        <div class="usuario">Equipo 3</div>
-    </header>
-
-    <main class="contenido">
-
-        <section class="rfid-panel">
-
-            <div class="rfid-encabezado">
-                <div>
-                    <small class="rotulo-sec">Credenciales RFID/QR</small>
-                    <h1 class="display">Credenciales</h1>
-                </div>
-
-                <nav class="rfid-botones">
-
-                    <a class="btn btn-secundario"
-                       href="{{ url_for('rfid_panel.monitor') }}">
-                        Monitor de carriles
-                    </a>
-
-                    <a class="btn btn-secundario"
-                       href="{{ url_for('rfid_panel.prestamo') }}">
-                        Tarjetas QR
-                    </a>
-
-                    <a class="btn btn-primario"
-                       href="{{ url_for('rfid_panel.nueva') }}">
-                        Dar de alta
-                    </a>
-
-                </nav>
-            </div>
-
-            {% with mensajes = get_flashed_messages(with_categories=true) %}
-                {% for categoria, mensaje in mensajes %}
-                    <div class="alerta alerta-{{ categoria }}">
-                        {{ mensaje }}
-                    </div>
-                {% endfor %}
-            {% endwith %}
-
-            <div class="rfid-indicadores indicadores">
-
-                <article class="rfid-card tarjeta indicador">
-                    <span class="rotulo">Activas</span>
-                    <h2 class="cifra">{{ indicadores.activas or 0 }}</h2>
-                    <p class="detalle">Funcionan en el lector</p>
-                </article>
-
-                <article class="rfid-card tarjeta indicador">
-                    <span class="rotulo">Extraviadas o inactivas</span>
-                    <h2 class="cifra">
-                        {{ (indicadores.extraviadas or 0) + (indicadores.inactivas or 0) }}
-                    </h2>
-                    <p class="detalle">Lecturas bloqueadas</p>
-                </article>
-
-                <article class="rfid-card tarjeta indicador">
-                    <span class="rotulo">Alumnos sin credencial</span>
-                    <h2 class="cifra">{{ alumnos_sin_credencial or 0 }}</h2>
-                    <p class="detalle">Pendientes de alta</p>
-                </article>
-
-                <article class="rfid-card tarjeta indicador">
-                    <span class="rotulo">Préstamos activos</span>
-                    <h2 class="cifra">{{ prestamos_hoy or 0 }}</h2>
-                    <p class="detalle">Tarjetas prestadas hoy</p>
-                </article>
-
-            </div>
-
-            <form class="rfid-filtros filtros" method="GET">
-
-                <div class="campo">
-                    <label for="buscar">Buscar</label>
-                    <input
-                        type="text"
-                        id="buscar"
-                        name="buscar"
-                        value="{{ buscar }}"
-                        placeholder="Nombre, matrícula o UID">
-                </div>
-
-                <div class="campo">
-                    <label for="grupo_id">Grupo</label>
-                    <select id="grupo_id" name="grupo_id">
-                        <option value="">Todos</option>
-
-                        {% for grupo in grupos %}
-                            <option
-                                value="{{ grupo.grupo_id }}"
-                                {% if grupo_id|string == grupo.grupo_id|string %}
-                                    selected
-                                {% endif %}>
-                                {{ grupo.clave }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                </div>
-
-                <div class="campo">
-                    <label for="estatus">Estatus</label>
-                    <select id="estatus" name="estatus">
-
-                        <option value="">Todos</option>
-
-                        <option value="Activa"
-                            {% if estatus == 'Activa' %}selected{% endif %}>
-                            Activa
-                        </option>
-
-                        <option value="Extraviada"
-                            {% if estatus == 'Extraviada' %}selected{% endif %}>
-                            Extraviada
-                        </option>
-
-                        <option value="Inactiva"
-                            {% if estatus == 'Inactiva' %}selected{% endif %}>
-                            Inactiva
-                        </option>
-
-                    </select>
-                </div>
-
-                <button class="btn btn-primario" type="submit">
-                    Filtrar
-                </button>
-
-            </form>
-
-            <div class="rfid-tabla-contenedor">
-
-                <table class="rfid-tabla tabla">
-
-                    <thead>
-                        <tr>
-                            <th>Matrícula</th>
-                            <th>Alumno</th>
-                            <th>Grupo</th>
-                            <th>UID</th>
-                            <th>Asignada</th>
-                            <th>Estatus</th>
-                            <th>Acciones</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                        {% for c in credenciales %}
-
-                        <tr>
-
-                            <td>{{ c.matricula }}</td>
-
-                            <td>
-                                {{ c.nombre }} {{ c.apellidos }}
-                            </td>
-
-                            <td>{{ c.grupo or 'Sin grupo' }}</td>
-
-                            <td class="rfid-uid">
-                                {{ c.uid_rfid }}
-                            </td>
-
-                            <td>{{ c.fecha_asignacion }}</td>
-
-                            <td>
-                                <span class="rfid-estatus-{{ c.estatus|lower }}">
-                                    {{ c.estatus }}
-                                </span>
-                            </td>
-
-                            <td class="rfid-acciones">
-
-                                <a class="btn btn-texto"
-                                   href="{{ url_for(
-                                       'rfid_panel.reponer',
-                                       credencial_id=c.credencial_id
-                                   ) }}">
-                                    Reponer
-                                </a>
-
-                                {% if c.estatus == 'Activa' %}
-
-                                <form method="POST"
-                                      action="{{ url_for(
-                                          'rfid_panel.cambiar_estatus',
-                                          credencial_id=c.credencial_id
-                                      ) }}"
-                                      data-confirmar="¿Marcar esta credencial como extraviada?">
-
-                                    <input type="hidden"
-                                           name="estatus"
-                                           value="Extraviada">
-
-                                    <button class="btn btn-peligro" type="submit">
-                                        Marcar extraviada
-                                    </button>
-
-                                </form>
-
-                                {% else %}
-
-                                <form method="POST"
-                                      action="{{ url_for(
-                                          'rfid_panel.cambiar_estatus',
-                                          credencial_id=c.credencial_id
-                                      ) }}"
-                                      data-confirmar="¿Reactivar esta credencial?">
-
-                                    <input type="hidden"
-                                           name="estatus"
-                                           value="Activa">
-
-                                    <button class="btn btn-secundario" type="submit">
-                                        Reactivar
-                                    </button>
-
-                                </form>
-
-                                {% endif %}
-
-                            </td>
-
-                        </tr>
-
-                        {% else %}
-
-                        <tr>
-                            <td colspan="7">
-                                No hay credenciales registradas.
-                            </td>
-                        </tr>
-
-                        {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-            <p class="rfid-total chico">
-                {{ credenciales|length }} credencial(es).
-            </p>
-
-        </section>
-
-    </main>
-
+{% extends "base.html" %}
+{#  app/modulos/rfid_panel/templates/rfid_panel/index.html  —  Equipo E3 · Pantalla 1
+    La ruta index() manda:
+      ind              -> indicadores(): {activas, no_activas, sin_credencial, prestamos_hoy}
+      credenciales     -> listar_credenciales(): credencial_id, matricula, alumno, grupo, uid_rfid,
+                          fecha_asignacion, estatus, prestamo (etiqueta de hoy o None)
+      grupos           -> grupos_con_carrera()
+      opciones_estatus -> ESTATUS_CREDENCIAL
+      texto, grupo_id, estatus -> lo que llegó en los filtros (para dejarlo puesto)          #}
+{% block titulo %}Credenciales{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('rfid_panel.static', filename='rfid_panel/rfid_panel.css') }}">{% endblock %}
+{% block contenido %}
+<div class="rfid-encabezado">
+  <div>
+    <div class="rotulo-sec">Credenciales RFID</div>
+    <h1 class="display">Credenciales</h1>
+  </div>
+  <div class="rfid-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('rfid_panel.monitor') }}">Monitor de carriles</a>
+    <a class="btn btn-secundario" href="{{ url_for('rfid_panel.prestamo') }}">Tarjetas de préstamo</a>
+    <a class="btn btn-primario" href="{{ url_for('rfid_panel.nueva') }}">Dar de alta</a>
+  </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/confirmar.js') }}" defer></script>
+<div class="rfid-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Activas</div><div class="cifra">{{ ind.activas }}</div><div class="detalle">Funcionan en el lector</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Extraviadas o inactivas</div><div class="cifra">{{ ind.no_activas }}</div><div class="detalle">El lector las rechaza</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Alumnos sin credencial</div><div class="cifra">{{ ind.sin_credencial }}</div><div class="detalle">Pendientes de alta</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Préstamos de hoy</div><div class="cifra">{{ ind.prestamos_hoy }}</div><div class="detalle">Sirven solo hoy</div></div>
+</div>
 
-</body>
-</html>
+<form method="get" class="rfid-filtros">
+  <div class="campo"><label for="q">Buscar</label><input id="q" name="q" value="{{ texto }}" placeholder="Nombre, matrícula o UID"></div>
+  <div class="campo"><label for="grupo_id">Grupo</label>
+    <select id="grupo_id" name="grupo_id"><option value="">Todos</option>
+      {% for g in grupos %}<option value="{{ g.grupo_id }}" {{ 'selected' if g.grupo_id == grupo_id }}>{{ g.clave }} · {{ g.carrera }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label for="estatus">Estatus</label>
+    <select id="estatus" name="estatus"><option value="">Todos</option>
+      {% for e in opciones_estatus %}<option {{ 'selected' if e == estatus }}>{{ e }}</option>{% endfor %}
+    </select></div>
+  <button class="btn btn-secundario" type="submit">Filtrar</button>
+</form>
+
+{% if credenciales %}
+<div class="rfid-desliza">
+<table class="tabla rfid-tabla">
+  <tr><th>Matrícula</th><th>Alumno</th><th>Grupo</th><th>UID</th><th>Asignada</th><th>Estatus</th><th>Préstamo</th><th>Acciones</th></tr>
+  {% for c in credenciales %}
+  <tr>
+    <td>{{ c.matricula }}</td>
+    <td><strong>{{ c.alumno }}</strong></td>
+    <td>{{ c.grupo }}</td>
+    <td><code class="rfid-uid">{{ c.uid_rfid }}</code></td>
+    <td>{{ c.fecha_asignacion.strftime('%d/%m/%Y') }}</td>
+    <td><span class="rfid-estatus rfid-estatus-{{ c.estatus | lower }}">{{ c.estatus }}</span></td>
+    <td>{% if c.prestamo %}<span class="rfid-chip">{{ c.prestamo }}</span>{% else %}—{% endif %}</td>
+    <td><div class="rfid-celda-acciones">
+      <a class="btn btn-texto" href="{{ url_for('rfid_panel.reponer', credencial_id=c.credencial_id) }}">Reponer</a>
+      <form method="post" action="{{ url_for('rfid_panel.cambiar_estatus', credencial_id=c.credencial_id) }}"
+            data-confirmar="{{ '¿Reactivar' if c.estatus != 'Activa' else '¿Marcar como extraviada' }} la credencial de {{ c.alumno }}?">
+        {% if c.estatus == 'Activa' %}
+        <input type="hidden" name="estatus" value="Extraviada"><button class="btn btn-texto rfid-peligro" type="submit">Marcar extraviada</button>
+        {% else %}
+        <input type="hidden" name="estatus" value="Activa"><button class="btn btn-texto" type="submit">Reactivar</button>
+        {% endif %}
+      </form>
+    </div></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+<p class="chico">{{ credenciales | length }} credencial(es).</p>
+{% else %}
+<div class="alerta alerta-info">No hay credenciales con esos filtros.</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('rfid_panel.static', filename='rfid_panel/confirmar.js') }}"></script>{% endblock %}
