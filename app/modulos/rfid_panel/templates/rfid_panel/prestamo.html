@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{#  app/modulos/rfid_panel/templates/rfid_panel/prestamo.html  —  Equipo E3 · Pantalla 6
+    La ruta prestamo() manda:
+      hoy      -> ahora()
+      tarjetas -> tarjetas_prestamo(hoy.date()): prestamo_id, etiqueta, uid_rfid, alumno (o None),
+                  fecha_prestamo (o None) y estado: "Libre" · "Prestada hoy" · "Pendiente de devolver"
+      alumnos  -> alumnos_activos(): alumno_id, grupo, matricula, nombre
+      datos    -> lo que escribió el usuario en el alta del lote: {"etiqueta": "P-04", "uid": "..."}
+      errores  -> {"etiqueta": "...", "uid": "..."} ({} si no hay)
+    Si el alta del lote falla, prestamo_nueva() vuelve a pintar ESTA plantilla con código 400.  #}
+{% block titulo %}Tarjetas de préstamo{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('rfid_panel.static', filename='rfid_panel/rfid_panel.css') }}">{% endblock %}
+{% set libres = tarjetas | selectattr('estado', 'equalto', 'Libre') | list %}
+{% block contenido %}
+<div class="rfid-encabezado">
+  <div>
+    <div class="rotulo-sec">Credenciales RFID</div>
+    <h1 class="display">Tarjetas de préstamo</h1>
+    <div class="chico">{{ hoy.strftime('%d/%m/%Y') }} · {{ libres | length }} de {{ tarjetas | length }} tarjeta(s) libre(s)</div>
+  </div>
+  <div class="rfid-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('rfid_panel.monitor') }}">Monitor de carriles</a>
+    <a class="btn btn-secundario" href="{{ url_for('rfid_panel.index') }}">Volver a credenciales</a>
+  </div>
+</div>
+
+<div class="alerta alerta-info"><span><strong>Solo por hoy.</strong> La tarjeta de préstamo sirve únicamente el día en que se presta; al día siguiente el lector ya no la acepta, aunque no se haya devuelto.</span></div>
+
+<form method="post" action="{{ url_for('rfid_panel.prestamo_prestar') }}" class="tarjeta rfid-prestar">
+  <div class="titulo-2">Prestar una tarjeta</div>
+  <div class="rfid-prestar-campos">
+    <div class="campo">
+      <label for="alumno_id">Alumno que olvidó su credencial</label>
+      <select id="alumno_id" name="alumno_id" required>
+        <option value="">Seleccione…</option>
+        {% for a in alumnos %}<option value="{{ a.alumno_id }}">{{ a.grupo }} · {{ a.matricula }} · {{ a.nombre }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="prestamo_id">Tarjeta libre</label>
+      <select id="prestamo_id" name="prestamo_id" required {{ 'disabled' if not libres }}>
+        <option value="">{{ 'Seleccione…' if libres else 'No hay tarjetas libres' }}</option>
+        {% for t in libres %}<option value="{{ t.prestamo_id }}">{{ t.etiqueta }} · {{ t.uid_rfid }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primario" type="submit" {{ 'disabled' if not libres }}>Prestar</button>
+  </div>
+  <span class="ayuda">Un alumno solo puede tener una tarjeta de préstamo por día.</span>
+</form>
+
+<h2 class="titulo-2">El lote</h2>
+{% if tarjetas %}
+<div class="rfid-desliza">
+<table class="tabla rfid-tabla">
+  <tr><th>Etiqueta</th><th>UID</th><th>Estado</th><th>Acciones</th></tr>
+  {% for t in tarjetas %}
+  <tr>
+    <td><strong>{{ t.etiqueta }}</strong></td>
+    <td><code class="rfid-uid">{{ t.uid_rfid }}</code></td>
+    <td>
+      {% if t.estado == 'Libre' %}<span class="rfid-estatus rfid-estatus-activa">Libre</span>
+      {% elif t.estado == 'Prestada hoy' %}<span class="rfid-estatus rfid-estatus-prestada">Prestada hoy</span> a {{ t.alumno }}
+      {% else %}<span class="rfid-estatus rfid-estatus-extraviada">Pendiente de devolver</span>
+        <div class="chico">{{ t.alumno }} · prestada el {{ t.fecha_prestamo.strftime('%d/%m/%Y') }}</div>
+      {% endif %}
+    </td>
+    <td><div class="rfid-celda-acciones">
+      {% if t.estado != 'Libre' %}
+      <form method="post" action="{{ url_for('rfid_panel.prestamo_devolver', prestamo_id=t.prestamo_id) }}"
+            data-confirmar="¿{{ t.alumno }} devolvió la tarjeta {{ t.etiqueta }}?">
+        <button class="btn btn-texto" type="submit">Devolver</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('rfid_panel.prestamo_baja', prestamo_id=t.prestamo_id) }}"
+            data-confirmar="¿Dar de baja la tarjeta {{ t.etiqueta }}? Dejará de funcionar en el lector.">
+        <button class="btn btn-texto rfid-peligro" type="submit">Dar de baja</button>
+      </form>
+    </div></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<div class="alerta alerta-info">Todavía no hay tarjetas en el lote. Dé de alta la primera aquí abajo.</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('rfid_panel.prestamo_nueva') }}" class="tarjeta rfid-form rfid-lote" novalidate>
+  <div class="titulo-2">Agregar una tarjeta al lote</div>
+  <div class="campo {{ 'con-error' if errores.get('etiqueta') }}">
+    <label for="etiqueta">Etiqueta</label>
+    <input id="etiqueta" name="etiqueta" value="{{ datos.get('etiqueta', '') }}" placeholder="P-04" maxlength="10" required>
+    <span class="ayuda">{{ errores.get('etiqueta') or 'El nombre que lleva escrito la tarjeta, para encontrarla en el cajón.' }}</span>
+  </div>
+  <div class="campo {{ 'con-error' if errores.get('uid') }}">
+    <label for="uid">UID de la tarjeta</label>
+    <div class="rfid-uid-fila">
+      <input id="uid" name="uid" value="{{ datos.get('uid', '') }}" placeholder="A1B2C3D4" autocomplete="off" required>
+      <button type="button" class="btn btn-secundario" id="usar-ultima" data-url="{{ url_for('rfid_api.ver_eventos') }}">Usar la última tarjeta leída</button>
+    </div>
+    <span class="ayuda" id="ayuda-uid">{{ errores.get('uid') or 'Pase la tarjeta por el lector del carril y presione el botón.' }}</span>
+  </div>
+  <div class="rfid-botones">
+    <button class="btn btn-primario" type="submit">Agregar al lote</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('rfid_panel.static', filename='rfid_panel/confirmar.js') }}"></script>
+<script src="{{ url_for('rfid_panel.static', filename='rfid_panel/alta.js') }}"></script>
+{% endblock %}

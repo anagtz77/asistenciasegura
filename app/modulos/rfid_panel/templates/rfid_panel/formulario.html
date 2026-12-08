@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{#  app/modulos/rfid_panel/templates/rfid_panel/formulario.html  —  Equipo E3 · Pantallas 2, 3 y 4
+    La MISMA plantilla sirve para el alta y la reposición. La ruta manda:
+      modo       -> "nueva" (alta) o "reponer"
+      datos      -> lo que escribió el usuario: {"alumno_id": 3, "uid": "A1B2C3D4"} ({} la primera vez)
+      errores    -> {"alumno_id": "...", "uid": "..."} ({} si no hay)
+      alumnos    -> solo en el alta: alumnos_sin_credencial() con alumno_id, grupo, matricula, nombre
+      credencial -> solo al reponer: credencial_por_id() con alumno, matricula, grupo, uid_rfid, estatus  #}
+{% block titulo %}{{ 'Alta de credencial' if modo == 'nueva' else 'Reponer credencial' }}{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('rfid_panel.static', filename='rfid_panel/rfid_panel.css') }}">{% endblock %}
+{% block contenido %}
+<div>
+  <div class="rotulo-sec">Credenciales RFID</div>
+  <h1 class="display">{{ 'Dar de alta una credencial' if modo == 'nueva' else 'Reponer credencial' }}</h1>
+</div>
+
+<form method="post" class="tarjeta rfid-form" novalidate>
+  {% if modo == 'nueva' %}
+  <div class="campo {{ 'con-error' if errores.get('alumno_id') }}">
+    <label for="alumno_id">Alumno</label>
+    <select id="alumno_id" name="alumno_id" required>
+      <option value="">Seleccione…</option>
+      {% for a in alumnos %}<option value="{{ a.alumno_id }}" {{ 'selected' if a.alumno_id == datos.get('alumno_id') }}>{{ a.grupo }} · {{ a.matricula }} · {{ a.nombre }}</option>{% endfor %}
+    </select>
+    <span class="ayuda">{{ errores.get('alumno_id') or 'Solo aparecen alumnos activos que todavía no tienen credencial.' }}</span>
+  </div>
+  {% else %}
+  <div class="rfid-ficha-alumno">
+    <div class="titulo-2">{{ credencial.alumno }}</div>
+    <div class="chico">Matrícula {{ credencial.matricula }} · Grupo {{ credencial.grupo }} · Tarjeta actual <code class="rfid-uid">{{ credencial.uid_rfid }}</code> ({{ credencial.estatus }})</div>
+  </div>
+  <div class="alerta alerta-aviso">Al guardar, la tarjeta actual deja de funcionar en el lector.</div>
+  {% endif %}
+
+  <div class="campo {{ 'con-error' if errores.get('uid') }}">
+    <label for="uid">UID de la tarjeta {{ 'nueva' if modo == 'reponer' }}</label>
+    <div class="rfid-uid-fila">
+      <input id="uid" name="uid" value="{{ datos.get('uid', '') }}" placeholder="A1B2C3D4" autocomplete="off" required>
+      <button type="button" class="btn btn-secundario" id="usar-ultima" data-url="{{ url_for('rfid_api.ver_eventos') }}">Usar la última tarjeta leída</button>
+    </div>
+    <span class="ayuda" id="ayuda-uid">{{ errores.get('uid') or 'Pase la tarjeta por el lector del carril y presione el botón: el sistema toma el UID de la última tarjeta no registrada.' }}</span>
+  </div>
+
+  <div class="rfid-botones">
+    <a class="btn btn-secundario" href="{{ url_for('rfid_panel.index') }}">Cancelar</a>
+    <button class="btn btn-primario" type="submit">{{ 'Dar de alta' if modo == 'nueva' else 'Reponer' }}</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('rfid_panel.static', filename='rfid_panel/alta.js') }}"></script>{% endblock %}

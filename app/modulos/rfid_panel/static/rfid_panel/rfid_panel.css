@@ -1,0 +1,47 @@
+/* app/modulos/rfid_panel/static/rfid_panel/rfid_panel.css  —  Equipo E3
+   Solo acomodo y detalles propios. Colores SIEMPRE con variables de estilo.css. Prefijo: rfid-  */
+.rfid-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
+.rfid-acciones, .rfid-botones { display: flex; gap: var(--espacio-3); align-items: center; flex-wrap: wrap; }
+.rfid-botones { justify-content: flex-end; }
+.rfid-indicadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--espacio-4); }
+.rfid-filtros { display: flex; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; background: var(--fondo-200); padding: var(--espacio-4); border-radius: var(--radio-grande); }
+.rfid-filtros .campo { min-width: 200px; }
+
+/* Tabla de credenciales y del lote (en pantallas angostas se desliza a los lados) */
+.rfid-desliza { overflow-x: auto; border-radius: var(--radio-grande); }
+.rfid-tabla td:nth-child(2) { min-width: 160px; }
+.rfid-uid { font-family: Consolas, "Courier New", monospace; font-size: 14px; letter-spacing: .5px; }
+.rfid-celda-acciones { display: flex; flex-direction: column; align-items: flex-start; white-space: nowrap; }
+.rfid-celda-acciones .btn { height: 32px; }
+.rfid-peligro { color: var(--peligro); }
+.rfid-estatus { font-weight: 700; font-size: 13px; }
+.rfid-estatus-activa { color: var(--puntual-texto); }
+.rfid-estatus-extraviada { color: var(--falta-texto); }
+.rfid-estatus-inactiva { color: var(--tinta-suave); }
+.rfid-estatus-prestada { color: var(--retardo-texto); }
+.rfid-chip { display: inline-flex; padding: 2px 10px; border-radius: var(--radio-pildora); font: 700 13px/20px var(--font-texto); background: var(--fondo-200); color: var(--tinta); }
+.rfid-chip-error { background: var(--falta-fondo); color: var(--falta-texto); }
+
+/* Formularios: alta, reposición y lote de préstamo */
+.rfid-form { display: flex; flex-direction: column; gap: var(--espacio-4); max-width: 760px; }
+.rfid-uid-fila { display: flex; gap: var(--espacio-3); }
+.rfid-uid-fila input { flex: 1; font-family: Consolas, "Courier New", monospace; letter-spacing: 1px; }
+.rfid-ficha-alumno { border-left: 4px solid var(--guinda-600); padding-left: var(--espacio-3); }
+
+/* Tarjetas de préstamo */
+.rfid-prestar { display: flex; flex-direction: column; gap: var(--espacio-3); }
+.rfid-prestar-campos { display: grid; grid-template-columns: 2fr 1fr auto; gap: var(--espacio-4); align-items: end; }
+
+/* Monitor */
+.rfid-carriles { display: flex; gap: var(--espacio-4); flex-wrap: wrap; }
+.rfid-carril { display: flex; align-items: center; gap: var(--espacio-3); min-width: 220px; }
+.rfid-foco { width: 14px; height: 14px; border-radius: var(--radio-pildora); background: var(--peligro); flex: none; }
+.rfid-carril.en-linea .rfid-foco { background: var(--exito); }
+.rfid-vivo tbody tr.rfid-nueva td { background: var(--guinda-100); }
+.rfid-vacio td { color: var(--tinta-suave); text-align: center; }
+
+@media (max-width: 720px) {
+  .rfid-indicadores { grid-template-columns: repeat(2, 1fr); }
+  .rfid-prestar-campos { grid-template-columns: 1fr; }
+  .rfid-uid-fila { flex-direction: column; }
+}
