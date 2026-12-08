@@ -1,28 +1,28 @@
 # app/modulos/alertas/servicio.py  —  Equipo E4
 #
 # CONTRATO E2 → E4 (no se cambia sin avisar a la maestra):
-#     from app.modulos.alertas.servicio import avisar_incidencia
+#     from app.modulos/alertas/servicio import avisar_incidencia
 #     avisar_incidencia(registro_id)
 # E2 la llama justo después de guardar un Retardo, una Salida anticipada o una Falta.
 # Regresa el notificacion_id (o None si no tocaba avisar). Puede lanzar excepciones:
 # E2 la envuelve en try/except para que WhatsApp caído no detenga la puerta.
 from app.comun.tiempo import ahora
- 
+
 from . import consultas_alertas as q
 from . import whatsapp
 from .mensajes import INCIDENCIAS, armar_mensaje
- 
+
 def _hhmm(td):
     if td is None:
         return None
     minutos = int(td.total_seconds()) // 60
     return f"{minutos // 60:02d}:{minutos % 60:02d}"
- 
+
 def _enviar_y_marcar(notificacion_id, telefono, mensaje, parametros):
     ok, detalle = whatsapp.enviar(telefono, mensaje, parametros)
     q.actualizar_envio(notificacion_id, "Enviado" if ok else "Fallido", ahora())
     return ok, detalle
- 
+
 def avisar_incidencia(registro_id):
     datos = q.datos_para_aviso(registro_id)
     if datos is None or datos["estatus"] not in INCIDENCIAS:
@@ -39,7 +39,7 @@ def avisar_incidencia(registro_id):
     _enviar_y_marcar(notificacion_id, datos["telefono_whatsapp"], mensaje,
                      (datos["alumno"], datos["estatus"], hora or datos["fecha"].strftime("%d/%m/%Y")))
     return notificacion_id
- 
+
 def reenviar(notificacion_id):
     """Vuelve a mandar un aviso Fallido o Pendiente. Devuelve (ok, detalle)."""
     aviso = q.aviso_por_id(notificacion_id)
@@ -51,7 +51,7 @@ def reenviar(notificacion_id):
         return False, "El alumno no tiene tutor con teléfono registrado"
     return _enviar_y_marcar(notificacion_id, aviso["telefono_whatsapp"], aviso["mensaje"],
                             (aviso["alumno"], aviso["tipo"], aviso["fecha_hora_envio"].strftime("%d/%m/%Y")))
- 
+
 def enviar_prueba(telefono, tipo):
     """Mensaje de ejemplo a un teléfono verificado. No se guarda en el historial."""
     hoy = ahora()
