@@ -1,10 +1,24 @@
+// firmware/esp32/lector_carril/lector_carril.ino — Equipo E1
+// Lector de un carril: ESP32 + RC522. Lee la tarjeta, manda el UID a la API y avisa con LED y buzzer.
+// Se programa en Arduino Cloud Editor. La red WiFi y la clave van en la pestaña Secret (arduino_secrets.h).
+
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <SPI.h>
 #include <MFRC522.h>
 #include <ArduinoJson.h>
-#include "secretos.h"
+#include "arduino_secrets.h"   // SECRET_WIFI_NOMBRE, SECRET_WIFI_CONTRASENA, SECRET_CLAVE_DISPOSITIVO
+
+// --------------------------------------------------
+// Configuración del carril (no es secreta)
+// --------------------------------------------------
+
+// Pruebas en el salón: IP de la computadora que corre Flask (python run.py con host 0.0.0.0).
+//   NO usar 127.0.0.1: en el ESP32 esa dirección es el propio ESP32.
+// Demostración: "https://<nombre>.onrender.com/api"
+const char* URL_API = "http://192.168.1.100:5000/api";
+const int CARRIL = 1;
 
 // Pines del ESP32
 #define SS_PIN 5
@@ -17,8 +31,11 @@
 MFRC522 lector(SS_PIN, RST_PIN);
 
 // Tiempos
-const unsigned long LATIDO_MS = 30000;
-const unsigned long ANTIRREBOTE_MS = 3000;
+const unsigned long LATIDO_MS = 30000;      // cada 30 s avisa que sigue encendido
+const unsigned long ANTIRREBOTE_MS = 3000;  // el mismo UID antes de 3 s no se vuelve a mandar
+const int INTENTOS = 3;                     // PI-17: Render tarda en despertar
+const int ESPERA_LECTURA_MS = 15000;        // cada intento de lectura espera hasta 15 s
+const int ESPERA_LATIDO_MS = 3000;          // el latido hace UN intento de 3 s
 
 unsigned long ultimoLatidoMs = 0;
 unsigned long ultimoUidMs = 0;
@@ -62,7 +79,37 @@ void senalSinConexion() {
 }
 
 // --------------------------------------------------
-// Convertir UID a hexadecimal
+// WiFi: se conecta y, si se cae, se vuelve a conectar
+// --------------------------------------------------
+
+void conectarWiFi() {
+
+  if (WiFi.status() == WL_CONNECTED) {
+    return;
+  }
+
+  Serial.print("Conectando al WiFi ");
+  Serial.println(SECRET_WIFI_NOMBRE);
+
+  WiFi.begin(SECRET_WIFI_NOMBRE, SECRET_WIFI_CONTRASENA);
+
+  // Espera hasta 20 s; el LED rojo parpadea mientras tanto
+  for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) {
+    digitalWrite(LED_ROJO, i % 2);
+    delay(500);
+  }
+  digitalWrite(LED_ROJO, LOW);
+
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("WiFi conectado. Dirección IP: ");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("Sin WiFi; se reintenta en la siguiente lectura.");
+  }
+}
+
+// --------------------------------------------------
+// Convertir UID a hexadecimal (4 o 7 bytes, MAYÚSCULAS, sin separadores)
 // --------------------------------------------------
 
 String uidEnHex() {
@@ -83,52 +130,52 @@ String uidEnHex() {
 
 // --------------------------------------------------
 // Enviar solicitudes POST
+// Lecturas: 3 intentos de 15 s. Latido: 1 intento de 3 s.
+// Devuelve el código HTTP, o -1 si no hubo respuesta.
 // --------------------------------------------------
 
-int enviarPost(String ruta, String cuerpo, String &respuesta) {
+int enviarPost(String ruta, String cuerpo, String &respuesta, int intentos, int esperaMs) {
 
   String url = String(URL_API) + ruta;
   respuesta = "";
 
-  for (int intento = 1; intento <= 3; intento++) {
+  for (int intento = 1; intento <= intentos; intento++) {
 
-    HTTPClient http;
+    conectarWiFi();
+
     int codigo = -1;
 
-    Serial.print("Intento ");
-    Serial.print(intento);
-    Serial.print(" de 3: ");
-    Serial.println(url);
+    if (WiFi.status() == WL_CONNECTED) {
 
-    if (url.startsWith("https://")) {
-
+      HTTPClient http;
       WiFiClientSecure clienteSeguro;
-      clienteSeguro.setInsecure();
+      WiFiClient cliente;
+      bool listo;
 
-      http.setTimeout(15000);
+      Serial.print("Intento ");
+      Serial.print(intento);
+      Serial.print(" de ");
+      Serial.print(intentos);
+      Serial.print(": ");
+      Serial.println(url);
 
-      if (http.begin(clienteSeguro, url)) {
-        http.addHeader("Content-Type", "application/json");
-        http.addHeader("X-Clave-Dispositivo", CLAVE_DISPOSITIVO);
-
-        codigo = http.POST(cuerpo);
-        respuesta = http.getString();
-
-        http.end();
+      if (url.startsWith("https://")) {
+        clienteSeguro.setInsecure();   // demostración: no se valida el certificado de Render
+        listo = http.begin(clienteSeguro, url);
+      } else {
+        listo = http.begin(cliente, url);
       }
 
-    } else {
-
-      WiFiClient cliente;
-
-      http.setTimeout(15000);
-
-      if (http.begin(cliente, url)) {
+      if (listo) {
+        http.setTimeout(esperaMs);
         http.addHeader("Content-Type", "application/json");
-        http.addHeader("X-Clave-Dispositivo", CLAVE_DISPOSITIVO);
+        http.addHeader("X-Clave-Dispositivo", SECRET_CLAVE_DISPOSITIVO);
 
         codigo = http.POST(cuerpo);
-        respuesta = http.getString();
+
+        if (codigo > 0) {
+          respuesta = http.getString();
+        }
 
         http.end();
       }
@@ -144,7 +191,10 @@ int enviarPost(String ruta, String cuerpo, String &respuesta) {
     }
 
     Serial.println("No se recibió respuesta del servidor.");
-    delay(1000);
+
+    if (intento < intentos) {
+      delay(3000);
+    }
   }
 
   return -1;
@@ -166,7 +216,7 @@ void mandarLectura(String uid) {
 
   String respuesta;
 
-  int codigo = enviarPost("/lecturas", cuerpo, respuesta);
+  int codigo = enviarPost("/lecturas", cuerpo, respuesta, INTENTOS, ESPERA_LECTURA_MS);
 
   if (codigo == -1) {
     Serial.println("Error: sin conexión después de 3 intentos.");
@@ -174,46 +224,40 @@ void mandarLectura(String uid) {
     return;
   }
 
-  JsonDocument resultado;
-  DeserializationError error = deserializeJson(resultado, respuesta);
+  if (codigo == 200) {
 
-  if (codigo == 200 && !error) {
+    JsonDocument resultado;
+    deserializeJson(resultado, respuesta);
 
     String accion = resultado["accion"] | "";
 
-    if (accion == "entrada" || accion == "salida") {
-      Serial.println("Lectura aceptada.");
-      senalVerdeCorta();
-
-    } else if (accion == "repetida") {
+    if (accion == "repetida") {
       Serial.println("Lectura repetida.");
       senalVerdeRepetida();
-
     } else {
-      Serial.println("Respuesta recibida del servidor.");
+      // entrada o salida: el 200 siempre es lectura aceptada
+      Serial.println("Lectura aceptada.");
+      senalVerdeCorta();
     }
 
-  } else if (
-    codigo == 401 ||
-    codigo == 404 ||
-    codigo == 409
-  ) {
-
-    Serial.println("Lectura rechazada.");
-    senalRojaLarga();
-
   } else {
-
-    Serial.println("Respuesta inesperada del servidor.");
+    // 404 no registrada, 409 sin clases o ya registrada, 401 clave mala, 400 datos mal
+    Serial.println("Lectura rechazada.");
     senalRojaLarga();
   }
 }
 
 // --------------------------------------------------
-// Enviar latido cada 30 segundos
+// Enviar latido cada 30 segundos (un solo intento corto)
 // --------------------------------------------------
 
 void mandarLatido() {
+
+  if (WiFi.status() != WL_CONNECTED) {
+    // Sin WiFi no se espera aquí: así el carril sigue leyendo tarjetas
+    WiFi.reconnect();
+    return;
+  }
 
   JsonDocument documento;
 
@@ -224,12 +268,11 @@ void mandarLatido() {
 
   String respuesta;
 
-  int codigo = enviarPost("/latido", cuerpo, respuesta);
+  int codigo = enviarPost("/latido", cuerpo, respuesta, 1, ESPERA_LATIDO_MS);
 
   if (codigo == 200) {
     Serial.println("Latido enviado. Carril en línea.");
-
-  } else if (codigo == -1) {
+  } else {
     Serial.println("No se pudo enviar el latido.");
   }
 }
@@ -252,22 +295,10 @@ void setup() {
   SPI.begin();
 
   lector.PCD_Init();
-  lector.PCD_DumpVersionToSerial();
+  lector.PCD_DumpVersionToSerial();   // si dice 0x00 o 0xFF, revisar los cables del RC522
 
   Serial.println();
-  Serial.println("Conectando al WiFi...");
-
-  WiFi.begin(WIFI_NOMBRE, WIFI_CONTRASENA);
-
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-    Serial.print(".");
-  }
-
-  Serial.println();
-  Serial.println("WiFi conectado.");
-  Serial.print("Dirección IP: ");
-  Serial.println(WiFi.localIP());
+  conectarWiFi();
 
   senalVerdeCorta();
 
