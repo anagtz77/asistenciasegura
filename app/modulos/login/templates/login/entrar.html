@@ -1,12 +1,31 @@
 {% extends "base.html" %}
+{#  app/modulos/login/templates/login/entrar.html  —  Equipo E1 · Pantallas 1, 2 y 5
+    La ruta entrar() manda: correo -> lo que escribió el usuario ("" la primera vez). La contraseña nunca regresa.
+    Los mensajes de error salen solos con flash(): base.html ya los muestra.                     #}
 {% block titulo %}Iniciar sesión{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('login.static', filename='login/login.css') }}">{% endblock %}
 {% block contenido %}
-<div class="tarjeta" style="max-width:400px;margin:48px auto">
-  <div class="rotulo-sec">Equipo E1</div>
+<div class="tarjeta login-caja">
+  <div class="rotulo-sec">Bienvenido</div>
   <h1 class="display">Iniciar sesión</h1>
-  <p>Formulario en construcción (E1).</p>
+
+  <form method="post" class="login-form" novalidate>
+    <div class="campo">
+      <label for="correo">Correo institucional</label>
+      <input id="correo" name="correo" type="email" value="{{ correo }}" autocomplete="username" required autofocus>
+    </div>
+    <div class="campo">
+      <label for="contrasena">Contraseña</label>
+      <input id="contrasena" name="contrasena" type="password" autocomplete="current-password" required>
+      <span class="ayuda">Después de 3 intentos fallidos la cuenta se bloquea 5 minutos.</span>
+    </div>
+    <button class="btn btn-primario login-boton" type="submit">Entrar</button>
+  </form>
+
+  <p class="chico">¿Olvidó su contraseña? Acuda a Control Escolar.</p>
+
   {% if config.MODO_DESARROLLO %}
-  <p class="ayuda">Modo desarrollo — entrar como:
+  <p class="chico login-dev">Modo desarrollo — entrar como:
     <a href="{{ url_for('dev_entrar', rol='Administrador') }}">Administrador</a> ·
     <a href="{{ url_for('dev_entrar', rol='Orientadora') }}">Orientadora</a> ·
     <a href="{{ url_for('dev_entrar', rol='Alumno') }}">Alumno</a> ·

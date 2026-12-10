@@ -1,0 +1,31 @@
+/* app/modulos/usuarios/static/usuarios/usuarios.css  —  Equipo E6
+   Solo acomodo y detalles propios. Colores SIEMPRE con variables de estilo.css. Prefijo: usuarios-  */
+.usuarios-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
+.usuarios-acciones, .usuarios-botones { display: flex; gap: var(--espacio-3); align-items: center; flex-wrap: wrap; }
+.usuarios-botones { justify-content: flex-end; }
+.usuarios-filtros { display: flex; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; background: var(--fondo-200); padding: var(--espacio-4); border-radius: var(--radio-grande); }
+.usuarios-filtros .campo { min-width: 200px; }
+
+/* Tabla de cuentas */
+.usuarios-desliza { overflow-x: auto; border-radius: var(--radio-grande); }
+.usuarios-tabla td:first-child { min-width: 190px; }
+.usuarios-tabla td:nth-child(2) { white-space: nowrap; }
+.usuarios-celda-acciones { display: flex; flex-direction: column; align-items: flex-start; white-space: nowrap; }   /* el <td> NO se vuelve flex */
+.usuarios-celda-acciones .btn { height: 32px; }
+.usuarios-peligro { color: var(--peligro); }
+.usuarios-estado-activa { color: var(--puntual-texto); font-weight: 700; font-size: 13px; }
+.usuarios-estado-inactiva { color: var(--falta-texto); font-weight: 700; font-size: 13px; }
+
+/* Formulario de alta y edición */
+.usuarios-form { display: flex; flex-direction: column; gap: var(--espacio-4); max-width: 760px; }
+.usuarios-renglon { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-4); align-items: start; }
+.usuarios-vinculo[hidden] { display: none; }
+
+/* Matriz de permisos */
+.usuarios-centro { text-align: center !important; }
+.usuarios-si { color: var(--puntual-texto); font-weight: 700; }
+.usuarios-no { color: var(--tinta-suave); }
+
+@media (max-width: 720px) {
+  .usuarios-renglon { grid-template-columns: 1fr; }
+}

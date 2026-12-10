@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{#  app/modulos/login/templates/login/historial_hijo.html  —  Equipo E1 · Pantalla 8
+    La ruta historial_hijo() manda alumno, conteo, historial, avisos (avisos_del_alumno) y varios_hijos.
+    El texto se dirige al padre de usted (Guía de estilos, "Voz y textos").                           #}
+{% block titulo %}Asistencia de su hijo{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('login.static', filename='login/login.css') }}">{% endblock %}
+{% block contenido %}
+<div class="login-movil">
+  <div>
+    <div class="rotulo-sec">Padre de familia</div>
+    <h1 class="display">Asistencia de su hijo</h1>
+    {% if varios_hijos %}<a class="btn btn-texto" href="{{ url_for('login.mis_hijos') }}">← Ver mis hijos</a>{% endif %}
+  </div>
+
+  {% include "login/_historial.html" %}
+
+  <h2 class="titulo-2">Avisos recibidos por WhatsApp</h2>
+  {% if avisos %}
+  <ul class="tarjeta login-renglones">
+    {% for a in avisos %}
+    <li class="login-renglon">
+      <div>
+        <strong>{{ a.fecha_hora_envio.strftime('%d/%m/%Y %H:%M') if a.fecha_hora_envio else '—' }}</strong>
+        <div class="chico">{{ a.mensaje }}</div>
+      </div>
+      <span class="insignia {{ INSIGNIA.get(a.tipo, '') }}">{{ a.tipo }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="alerta alerta-info">Todavía no ha recibido avisos.</div>
+  {% endif %}
+</div>
+{% endblock %}

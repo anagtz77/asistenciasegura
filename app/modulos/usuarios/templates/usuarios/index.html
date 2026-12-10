@@ -1,9 +1,70 @@
 {% extends "base.html" %}
+{#  app/modulos/usuarios/templates/usuarios/index.html  —  Equipo E6 · Pantallas 10, 14 y 16
+    La ruta index() manda:
+      usuarios -> listar_usuarios(): usuario_id, nombre, correo, activo, rol, alumno, hijos
+      roles    -> roles(): rol_id, nombre
+      estados  -> (("activos", "Activas"), ("inactivos", "Desactivadas"), ("todos", "Todas"))
+      texto, rol_id, estado -> lo que llegó en los filtros (para dejarlo puesto)                  #}
 {% block titulo %}Usuarios{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('usuarios.static', filename='usuarios/usuarios.css') }}">{% endblock %}
 {% block contenido %}
-<div class="rotulo-sec">Equipo E6</div>
-<h1 class="display">Usuarios</h1>
-<div class="tarjeta">
-  <p>Módulo en construcción. Aquí va el trabajo del equipo E6.</p>
+<div class="usuarios-encabezado">
+  <div>
+    <div class="rotulo-sec">Usuarios y roles</div>
+    <h1 class="display">Cuentas de acceso</h1>
+  </div>
+  <div class="usuarios-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('usuarios.permisos') }}">Ver matriz de permisos</a>
+    <a class="btn btn-primario" href="{{ url_for('usuarios.nuevo') }}">Dar de alta</a>
+  </div>
 </div>
+
+<form method="get" class="usuarios-filtros">
+  <div class="campo"><label for="q">Buscar</label><input id="q" name="q" value="{{ texto }}" placeholder="Nombre o correo"></div>
+  <div class="campo"><label for="rol_id">Rol</label>
+    <select id="rol_id" name="rol_id"><option value="">Todos</option>
+      {% for r in roles %}<option value="{{ r.rol_id }}" {{ 'selected' if r.rol_id == rol_id }}>{{ r.nombre }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label for="estado">Estado</label>
+    <select id="estado" name="estado">
+      {% for valor, texto_estado in estados %}<option value="{{ valor }}" {{ 'selected' if valor == estado }}>{{ texto_estado }}</option>{% endfor %}
+    </select></div>
+  <button class="btn btn-secundario" type="submit">Filtrar</button>
+</form>
+
+{% if usuarios %}
+<div class="usuarios-desliza">
+<table class="tabla usuarios-tabla">
+  <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Vinculado a</th><th>Estado</th><th>Acciones</th></tr>
+  {% for u in usuarios %}
+  <tr>
+    <td><strong>{{ u.nombre }}</strong></td>
+    <td>{{ u.correo }}</td>
+    <td>{{ u.rol }}</td>
+    <td>{% if u.alumno %}Alumno: {{ u.alumno }}{% elif u.hijos %}Tutor de: {{ u.hijos }}{% else %}—{% endif %}</td>
+    <td>{% if u.activo %}<span class="usuarios-estado-activa">Activa</span>{% else %}<span class="usuarios-estado-inactiva">Desactivada</span>{% endif %}</td>
+    <td><div class="usuarios-celda-acciones">
+      <a class="btn btn-texto" href="{{ url_for('usuarios.editar', usuario_id=u.usuario_id) }}">Editar</a>
+      <form method="post" action="{{ url_for('usuarios.restablecer_contrasena', usuario_id=u.usuario_id) }}"
+            data-confirmar="¿Generar una contraseña temporal para {{ u.nombre }}? La actual dejará de servir.">
+        <button class="btn btn-texto" type="submit">Contraseña temporal</button>
+      </form>
+      {% if u.usuario_id != session.usuario_id %}
+      <form method="post" action="{{ url_for('usuarios.cambiar_estado', usuario_id=u.usuario_id) }}"
+            data-confirmar="¿{{ 'Desactivar' if u.activo else 'Activar' }} la cuenta de {{ u.nombre }}?">
+        <input type="hidden" name="activo" value="{{ 0 if u.activo else 1 }}">
+        {% if u.activo %}<button class="btn btn-texto usuarios-peligro" type="submit">Desactivar</button>
+        {% else %}<button class="btn btn-texto" type="submit">Activar</button>{% endif %}
+      </form>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+<p class="chico">{{ usuarios | length }} cuenta(s).</p>
+{% else %}
+<div class="alerta alerta-info">No hay cuentas con esos filtros.</div>
+{% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('usuarios.static', filename='usuarios/usuarios.js') }}"></script>{% endblock %}

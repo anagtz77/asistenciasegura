@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{#  app/modulos/usuarios/templates/usuarios/formulario.html  —  Equipo E6 · Pantallas 11, 12, 13 y 15
+    La MISMA plantilla sirve para el alta y la edición. La ruta manda:
+      modo     -> "nuevo" o "editar"
+      datos    -> nombre, correo, rol_id, alumno_id, tutor_id ({} la primera vez)
+      errores  -> {campo: mensaje} ({} si no hay)
+      roles, alumnos (alumnos_sin_cuenta), tutores (tutores_sin_cuenta)                               #}
+{% block titulo %}{{ 'Dar de alta una cuenta' if modo == 'nuevo' else 'Editar cuenta' }}{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('usuarios.static', filename='usuarios/usuarios.css') }}">{% endblock %}
+{% macro error(campo, ayuda='') %}<span class="ayuda">{{ errores.get(campo) or ayuda }}</span>{% endmacro %}
+{% block contenido %}
+<div>
+  <div class="rotulo-sec">Usuarios y roles</div>
+  <h1 class="display">{{ 'Dar de alta una cuenta' if modo == 'nuevo' else 'Editar cuenta' }}</h1>
+</div>
+
+<form method="post" class="tarjeta usuarios-form" novalidate>
+  <div class="usuarios-renglon">
+    <div class="campo {{ 'con-error' if errores.get('nombre') }}">
+      <label for="nombre">Nombre completo</label>
+      <input id="nombre" name="nombre" value="{{ datos.get('nombre', '') }}" maxlength="120" required>
+      {{ error('nombre') }}
+    </div>
+    <div class="campo {{ 'con-error' if errores.get('correo') }}">
+      <label for="correo">Correo</label>
+      <input id="correo" name="correo" type="email" value="{{ datos.get('correo', '') }}" maxlength="120" autocomplete="off" required>
+      {{ error('correo', 'Con este correo entra al sistema.') }}
+    </div>
+  </div>
+  <div class="usuarios-renglon">
+    <div class="campo {{ 'con-error' if errores.get('rol_id') }}">
+      <label for="rol_id">Rol</label>
+      <select id="rol_id" name="rol_id" required>
+        <option value="" data-rol="">Seleccione…</option>
+        {% for r in roles %}<option value="{{ r.rol_id }}" data-rol="{{ r.nombre }}" {{ 'selected' if r.rol_id == datos.get('rol_id') }}>{{ r.nombre }}</option>{% endfor %}
+      </select>
+      {{ error('rol_id', 'Dirección, Subdirección y Control Escolar entran como Administrador.') }}
+    </div>
+    {% if modo == 'nuevo' %}
+    <div class="campo {{ 'con-error' if errores.get('contrasena') }}">
+      <label for="contrasena">Contraseña temporal</label>
+      <input id="contrasena" name="contrasena" autocomplete="new-password" required>
+      {{ error('contrasena', 'Mínimo 8 caracteres, con letras y números.') }}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="campo usuarios-vinculo {{ 'con-error' if errores.get('alumno_id') }}" data-para="Alumno">
+    <label for="alumno_id">Alumno al que pertenece la cuenta</label>
+    <select id="alumno_id" name="alumno_id">
+      <option value="">Seleccione…</option>
+      {% for a in alumnos %}<option value="{{ a.alumno_id }}" {{ 'selected' if a.alumno_id == datos.get('alumno_id') }}>{{ a.grupo }} · {{ a.matricula }} · {{ a.nombre }}</option>{% endfor %}
+    </select>
+    {{ error('alumno_id', 'Solo aparecen alumnos que todavía no tienen cuenta.') }}
+  </div>
+  <div class="campo usuarios-vinculo {{ 'con-error' if errores.get('tutor_id') }}" data-para="Padre de familia">
+    <label for="tutor_id">Tutor registrado</label>
+    <select id="tutor_id" name="tutor_id">
+      <option value="">Seleccione…</option>
+      {% for t in tutores %}<option value="{{ t.tutor_id }}" {{ 'selected' if t.tutor_id == datos.get('tutor_id') }}>{{ t.nombre }}{% if t.hijos %} — tutor de {{ t.hijos }}{% endif %}</option>{% endfor %}
+    </select>
+    {{ error('tutor_id', 'Al vincularlo, el padre verá el historial de sus hijos.') }}
+  </div>
+
+  <div class="usuarios-botones">
+    <a class="btn btn-secundario" href="{{ url_for('usuarios.index') }}">Cancelar</a>
+    <button class="btn btn-primario" type="submit">{{ 'Dar de alta' if modo == 'nuevo' else 'Guardar cambios' }}</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('usuarios.static', filename='usuarios/usuarios.js') }}"></script>{% endblock %}

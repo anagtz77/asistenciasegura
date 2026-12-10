@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{#  app/modulos/login/templates/login/mis_hijos.html  —  Equipo E1 · Pantalla 7
+    La ruta mis_hijos() manda hijos -> hijos_del_padre(): alumno_id, matricula, nombre, grupo,
+    ultimo_estatus, ultima_fecha. Con un solo hijo la ruta manda directo a su historial.          #}
+{% block titulo %}Mis hijos{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('login.static', filename='login/login.css') }}">{% endblock %}
+{% block contenido %}
+<div class="login-movil">
+  <div>
+    <div class="rotulo-sec">Padre de familia</div>
+    <h1 class="display">Mis hijos</h1>
+  </div>
+  {% if hijos %}
+  <p>Seleccione a su hijo para consultar su historial.</p>
+  {% for h in hijos %}
+  <a class="tarjeta login-hijo" href="{{ url_for('login.historial_hijo', alumno_id=h.alumno_id) }}">
+    <div>
+      <div class="titulo-2">{{ h.nombre }}</div>
+      <div class="chico">Grupo {{ h.grupo }} · No. de control {{ h.matricula }}</div>
+    </div>
+    {% if h.ultimo_estatus %}
+    <div class="login-hijo-estatus">
+      <span class="insignia {{ INSIGNIA[h.ultimo_estatus] }}">{{ h.ultimo_estatus }}</span>
+      <span class="chico">{{ h.ultima_fecha.strftime('%d/%m/%Y') }}</span>
+    </div>
+    {% endif %}
+  </a>
+  {% endfor %}
+  {% else %}
+  <div class="alerta alerta-aviso">Su cuenta todavía no tiene alumnos vinculados. Acuda a Control Escolar.</div>
+  {% endif %}
+</div>
+{% endblock %}
