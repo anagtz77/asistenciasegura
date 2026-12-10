@@ -22,7 +22,7 @@ from app.comun.consultas import alumno_por_uid
  
 from . import consultas_rfid as q
 from . import eventos
-from .registro import ahora, cerrar_dia, registrar_lectura
+from .registro import TURNOS, ahora, cerrar_dia, registrar_lectura
  
 bp = Blueprint("rfid_api", __name__)
  
@@ -82,10 +82,17 @@ def latido():
 @bp.route("/cerrar-dia", methods=["POST"])
 @rol_requerido("Administrador")
 def cerrar_el_dia():
-    total = cerrar_dia()
+    datos = request.get_json(silent=True) if request.is_json else request.form
+    turno = (datos or {}).get("turno")
+    if turno not in TURNOS:
+        if request.is_json:
+            return jsonify(ok=False, error="Indique el turno: Matutino o Vespertino"), 400
+        flash("Indique qué turno quiere cerrar.", "error")
+        return redirect(request.referrer or url_for("login.panel"))
+    total = cerrar_dia(turno)
     if request.is_json:
-        return jsonify(ok=True, faltas=total)
-    flash(f"Día cerrado: se registraron {total} falta(s).", "exito" if total else "info")
+        return jsonify(ok=True, turno=turno, faltas=total)
+    flash(f"Turno {turno} cerrado: se registraron {total} falta(s).", "exito" if total else "info")
     return redirect(request.referrer or url_for("login.panel"))
  
 # ---------------------------------------------------------------- Datos para el monitor de E3

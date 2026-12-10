@@ -29,3 +29,27 @@ def rango_de_fechas(args):
         return None, None, f"El rango máximo permitido es de {MAX_DIAS} días."
 
     return desde, hasta, None
+
+
+TURNOS = ("Matutino", "Vespertino")
+
+
+def filtros_cierre(args):
+    """Para el cierre del día. Devuelve (fecha, turno, grupo_ids, error).
+    Sin fecha: hoy. turno None = ambos turnos. grupo_ids vacío = todos los grupos del turno."""
+    hoy = ahora().date()
+    texto = (args.get("fecha") or "").strip()
+    try:
+        fecha = date.fromisoformat(texto) if texto else hoy
+    except ValueError:
+        return None, None, (), "Formato de fecha no válido."
+    if fecha > hoy:
+        return None, None, (), "No se puede hacer el cierre de un día que todavía no llega."
+    turno = args.get("turno") or None
+    if turno is not None and turno not in TURNOS:
+        return None, None, (), "Turno no válido."
+    grupo_ids = []
+    for valor in args.getlist("grupo_id"):
+        if valor.isdigit() and int(valor) not in grupo_ids:
+            grupo_ids.append(int(valor))
+    return fecha, turno, tuple(grupo_ids), None

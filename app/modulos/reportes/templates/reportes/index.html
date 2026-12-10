@@ -3,7 +3,9 @@
     La ruta index() manda:
       grupos  -> grupos_con_carrera(): grupo_id, clave, carrera, turno
       alumnos -> alumnos_para_selector(): alumno_id, matricula, nombre, apellidos, grupo
-      desde, hasta -> texto 'AAAA-MM-DD' (del lunes de esta semana a hoy)                        #}
+      desde, hasta -> texto 'AAAA-MM-DD' (del lunes de esta semana a hoy)
+      hoy     -> texto 'AAAA-MM-DD' (para el cierre del día)
+      turnos  -> ("Matutino", "Vespertino")                                                     #}
 {% block titulo %}Reportes{% endblock %}
 {% block estilos %}<link rel="stylesheet" href="{{ url_for('reportes.static', filename='reportes/reportes.css') }}">{% endblock %}
 {% block contenido %}
@@ -13,6 +15,34 @@
 </div>
 
 <div class="reportes-opciones">
+  <form method="get" action="{{ url_for('reportes.cierre') }}" class="tarjeta reportes-form reportes-cierre">
+    <div class="titulo-2">Cierre del día</div>
+    <p class="chico">Asistencias e incidencias del día (retardos, salidas anticipadas e inasistencias) por grupo.</p>
+    <div class="reportes-fechas">
+      <div class="campo"><label for="fecha-c">Fecha</label><input id="fecha-c" name="fecha" type="date" value="{{ hoy }}" max="{{ hoy }}" required></div>
+      <div class="campo"><label for="turno-c">Turno</label>
+        <select id="turno-c" name="turno">
+          <option value="">Ambos</option>
+          {% for t in turnos %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <fieldset class="campo reportes-grupos">
+      <legend>Grupos <span class="chico">(si no marca ninguno, salen todos)</span></legend>
+      {% for g in grupos %}
+      <label class="reportes-casilla" data-turno="{{ g.turno }}"><input type="checkbox" name="grupo_id" value="{{ g.grupo_id }}"> {{ g.clave }} · {{ g.carrera }}</label>
+      {% endfor %}
+    </fieldset>
+    <div class="campo">
+      <label for="formato-c">Formato</label>
+      <select id="formato-c" name="formato">
+        <option value="">Ver en pantalla</option>
+        <option value="pdf">Descargar PDF</option>
+        <option value="excel">Descargar Excel</option>
+      </select>
+    </div>
+    <button class="btn btn-primario" type="submit">Ver cierre</button>
+  </form>
+
   <form method="get" action="{{ url_for('reportes.grupo') }}" class="tarjeta reportes-form">
     <div class="titulo-2">Por grupo</div>
     <p class="chico">Resumen de cada alumno, detalle por día y alumnos en riesgo.</p>
@@ -63,5 +93,6 @@
     <button class="btn btn-secundario" type="submit">Consultar alumno</button>
   </form>
 </div>
-<p class="ayuda">Por omisión se muestra la semana actual. El rango máximo es de 120 días.</p>
+<p class="ayuda">Por grupo e individual: por omisión se muestra la semana actual. El rango máximo es de 120 días.</p>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('reportes.static', filename='reportes/cierre.js') }}"></script>{% endblock %}

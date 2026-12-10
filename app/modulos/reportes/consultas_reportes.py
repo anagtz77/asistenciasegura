@@ -97,3 +97,59 @@ def avisos_alumno(alumno_id, desde, hasta):
         ORDER BY fecha_hora_envio
     """
     return db.consultar(sql, (alumno_id, desde, hasta))
+
+
+# ---------- Cierre del día ----------
+
+def _filtro_turno_y_grupos(turno, grupo_ids):
+    """Pedazo de SQL + parámetros para filtrar por turno (None = ambos) y por grupos (vacío = todos)."""
+    sql, parametros = "", []
+    if turno:
+        sql += " AND g.turno = %s"
+        parametros.append(turno)
+    if grupo_ids:
+        sql += " AND g.grupo_id IN (" + ", ".join(["%s"] * len(grupo_ids)) + ")"
+        parametros += list(grupo_ids)
+    return sql, parametros
+
+
+def alumnos_del_cierre(fecha, turno=None, grupo_ids=()):
+    """Una fila por alumno activo de los grupos elegidos que tenían clase ese día,
+    con su registro de esa fecha (estatus None si todavía no tiene)."""
+    filtro, extra = _filtro_turno_y_grupos(turno, grupo_ids)
+    sql = """
+        SELECT a.alumno_id, a.matricula, a.nombre, a.apellidos,
+               g.grupo_id, g.clave AS grupo, g.turno, c.nombre AS carrera,
+               r.estatus, r.hora_entrada, r.hora_salida, r.origen
+        FROM alumno a
+        JOIN grupo g   ON g.grupo_id = a.grupo_id
+        JOIN carrera c ON c.carrera_id = g.carrera_id
+        JOIN horario h ON h.grupo_id = g.grupo_id AND h.dia_semana = %s
+        LEFT JOIN registro_asistencia r
+               ON r.alumno_id = a.alumno_id AND r.fecha = %s
+        WHERE a.estado = 'Activo'""" + filtro + """
+        ORDER BY g.turno, g.clave, a.apellidos, a.nombre
+    """
+    return db.consultar(sql, [fecha.isoweekday(), fecha] + extra)
+
+
+def avisos_del_cierre(fecha, turno=None, grupo_ids=()):
+    """Avisos de WhatsApp de ese día a tutores de los grupos elegidos, contados por estatus de envío."""
+    filtro, extra = _filtro_turno_y_grupos(turno, grupo_ids)
+    sql = """
+        SELECT n.estatus_envio, COUNT(*) AS total
+        FROM notificacion n
+        JOIN alumno a ON a.alumno_id = n.alumno_id
+        JOIN grupo g  ON g.grupo_id = a.grupo_id
+        WHERE DATE(n.fecha_hora_envio) = %s""" + filtro + """
+        GROUP BY n.estatus_envio
+    """
+    return {f["estatus_envio"]: f["total"] for f in db.consultar(sql, [fecha] + extra)}
+
+
+def grupos_por_id(grupo_ids):
+    """Claves de los grupos elegidos, para el encabezado del reporte."""
+    if not grupo_ids:
+        return []
+    sql = "SELECT clave FROM grupo WHERE grupo_id IN (" + ", ".join(["%s"] * len(grupo_ids)) + ") ORDER BY clave"
+    return [f["clave"] for f in db.consultar(sql, list(grupo_ids))]

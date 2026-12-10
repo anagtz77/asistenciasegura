@@ -1,6 +1,7 @@
 /* app/modulos/reportes/static/reportes/reportes.css  —  Equipo E5
    Solo acomodo y detalles propios. Colores SIEMPRE con variables de estilo.css. Prefijo: reportes-  */
 .reportes-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-5); max-width: 1000px; }
+.reportes-cierre { grid-column: 1 / -1; }                      /* el cierre del día ocupa todo el ancho, arriba */
 .reportes-form { display: flex; flex-direction: column; gap: var(--espacio-4); }
 .reportes-form .btn { align-self: flex-start; }
 .reportes-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-3); }
@@ -8,6 +9,14 @@
 .reportes-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
 .reportes-acciones { display: flex; gap: var(--espacio-3); flex-wrap: wrap; }
 .reportes-indicadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--espacio-4); }
+/* Cierre del día */
+.reportes-cinco { grid-template-columns: repeat(5, 1fr); }
+.reportes-grupos { border: 1px solid var(--borde); border-radius: var(--radio-medio); padding: var(--espacio-3); margin: 0;
+                   display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--espacio-2); }
+.reportes-grupos legend { font-weight: 700; padding: 0 var(--espacio-2); }
+.reportes-casilla { display: flex; align-items: center; gap: var(--espacio-2); font-weight: 400; cursor: pointer; }
+.reportes-casilla[hidden] { display: none; }
+.reportes-pendiente { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-3); flex-wrap: wrap; }
 .reportes-tutor { font: 600 18px/26px var(--font-titulos); margin-top: var(--espacio-2); }
 
 .reportes-num { text-align: center; }
@@ -33,5 +42,5 @@
 
 @media (max-width: 720px) {
   .reportes-opciones, .reportes-dos, .reportes-fechas { grid-template-columns: 1fr; }
-  .reportes-indicadores { grid-template-columns: repeat(2, 1fr); }
+  .reportes-indicadores, .reportes-cinco { grid-template-columns: repeat(2, 1fr); }
 }

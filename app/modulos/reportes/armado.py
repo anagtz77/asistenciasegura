@@ -2,7 +2,7 @@
 # Equipo E5: Junta las consultas y los cálculos en UN diccionario por reporte.
 from datetime import timedelta
 from . import consultas_reportes as q
-from .calculos import DIAS, ESTATUS, LETRA, en_riesgo, porcentaje_asistencia, totales
+from .calculos import DIAS, ESTATUS, LETRA, PRESENTES, en_riesgo, porcentaje_asistencia, totales
 
 
 def reporte_grupo(grupo_id, desde, hasta):
@@ -98,6 +98,74 @@ def reporte_alumno(alumno_id, desde, hasta):
         "porcentaje": pct,
         "historial": historial,
         "avisos": avisos,
+    }
+
+
+DIAS_COMPLETOS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+INCIDENCIAS = ("Retardo", "Salida anticipada", "Falta", "Falta justificada")   # se listan con nombre, en este orden
+
+
+def _pct(presentes, esperados):
+    return round(presentes / esperados * 100, 1) if esperados else None
+
+
+def reporte_cierre(fecha, turno=None, grupo_ids=()):
+    """Cierre del día: resumen por grupo, alumnos con incidencia y los que no tienen registro.
+    turno None = ambos; grupo_ids vacío = todos los grupos del turno.
+    El % es "vinieron / alumnos que tenían clase". Mientras no se cierre el turno,
+    quien no ha pasado su credencial cuenta como "Sin registro", no como falta."""
+    filas = q.alumnos_del_cierre(fecha, turno, grupo_ids)
+
+    grupos = {}            # grupo_id -> resumen del grupo (en el orden de la consulta)
+    incidencias, sin_registro = [], []
+    for f in filas:
+        g = grupos.setdefault(f["grupo_id"], {
+            "grupo_id": f["grupo_id"], "grupo": f["grupo"], "carrera": f["carrera"], "turno": f["turno"],
+            "esperados": 0, "Sin registro": 0, **{e: 0 for e in ESTATUS},
+        })
+        g["esperados"] += 1
+        alumno = {
+            "grupo": f["grupo"], "turno": f["turno"], "matricula": f["matricula"], "alumno_id": f["alumno_id"],
+            "nombre_completo": f"{f['apellidos']} {f['nombre']}", "estatus": f["estatus"],
+            "hora_entrada": f["hora_entrada"], "hora_salida": f["hora_salida"], "origen": f["origen"],
+        }
+        if f["estatus"] in ESTATUS:
+            g[f["estatus"]] += 1
+            if f["estatus"] in INCIDENCIAS:
+                incidencias.append(alumno)
+        else:
+            g["Sin registro"] += 1
+            sin_registro.append(alumno)
+
+    lista_grupos = []
+    for g in grupos.values():
+        g["presentes"] = sum(g[e] for e in PRESENTES)
+        g["porcentaje"] = _pct(g["presentes"], g["esperados"])
+        lista_grupos.append(g)
+
+    tot = {clave: sum(g[clave] for g in lista_grupos)
+           for clave in ("esperados", "presentes", "Sin registro", *ESTATUS)}
+    tot["porcentaje"] = _pct(tot["presentes"], tot["esperados"])
+
+    orden = {e: i for i, e in enumerate(INCIDENCIAS)}
+    incidencias.sort(key=lambda a: (orden[a["estatus"]], a["grupo"], a["nombre_completo"]))
+
+    elegidos = q.grupos_por_id(grupo_ids)
+    alcance = f"Turno {turno}" if turno else "Ambos turnos"
+    if elegidos:
+        alcance += " · Grupos " + ", ".join(elegidos)
+
+    return {
+        "fecha": fecha,
+        "dia_nombre": DIAS_COMPLETOS[fecha.weekday()],
+        "turno": turno,
+        "grupo_ids": list(grupo_ids),
+        "alcance": alcance,
+        "grupos": lista_grupos,
+        "totales": tot,
+        "incidencias": incidencias,
+        "sin_registro": sin_registro,
+        "avisos": q.avisos_del_cierre(fecha, turno, grupo_ids),
     }
 
 

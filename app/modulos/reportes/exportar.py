@@ -294,3 +294,96 @@ def excel_alumno(r):
     salida = BytesIO()
     wb.save(salida)
     return salida.getvalue()
+
+
+# ---------------------------------------------------------------- Cierre del día
+
+def _subtitulo_cierre(r):
+    return f"{r['dia_nombre'].capitalize()} {r['fecha'].strftime('%d/%m/%Y')} · {r['alcance']}"
+
+
+def _filas_grupos_cierre(r, como_numero):
+    """Renglones de la tabla por grupo (con TOTAL al final). como_numero: % como 0.95 (Excel) o texto (PDF)."""
+    def pct(valor):
+        if valor is None:
+            return "-"
+        return valor / 100.0 if como_numero else texto_porcentaje(valor)
+
+    filas = []
+    for g in r["grupos"]:
+        filas.append([g["grupo"], g["carrera"], g["esperados"], *[g[e] for e in ESTATUS],
+                      g["Sin registro"], pct(g["porcentaje"])])
+    t = r["totales"]
+    filas.append(["TOTAL", "", t["esperados"], *[t[e] for e in ESTATUS], t["Sin registro"], pct(t["porcentaje"])])
+    return filas
+
+
+def pdf_cierre(r):
+    pdf = _nuevo_pdf("Cierre del día", _subtitulo_cierre(r), horizontal=True)
+    t = r["totales"]
+    pdf.set_font("Helvetica", "", 9)
+    resumen = (f"Asistencia: {texto_porcentaje(t['porcentaje'])} ({t['presentes']} de {t['esperados']} con clase)   ·   "
+               f"Retardos: {t['Retardo']}   ·   Salidas anticipadas: {t['Salida anticipada']}   ·   "
+               f"Faltas: {t['Falta']}   ·   Justificadas: {t['Falta justificada']}")
+    pdf.cell(0, 6, _latin1(resumen), new_x="LMARGIN", new_y="NEXT")
+    if r["sin_registro"]:
+        pdf.set_text_color(160, 90, 0)
+        pdf.cell(0, 6, _latin1(f"Sin registro: {len(r['sin_registro'])} alumno(s) que tenían clase no pasaron su credencial "
+                               "(el turno no estaba cerrado)."), new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(43, 27, 34)
+    pdf.ln(2)
+
+    encabezados = ["Grupo", "Carrera", "Con clase", "Puntual", "Retardo", "Falta", "Justificada", "Salida ant.", "Sin registro", "% asist."]
+    anchos = [18, 58, 20, 20, 20, 18, 22, 22, 24, 22]
+    alineacion = ["L", "L"] + ["C"] * 8
+    _tabla_pdf(pdf, encabezados, _filas_grupos_cierre(r, como_numero=False), anchos, alineacion)
+
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "B", 11)
+    pdf.cell(0, 7, _latin1(f"Incidencias ({len(r['incidencias'])})"), new_x="LMARGIN", new_y="NEXT")
+    if r["incidencias"]:
+        filas = [[a["matricula"], a["nombre_completo"], a["grupo"], a["estatus"], hhmm(a["hora_entrada"]), hhmm(a["hora_salida"])]
+                 for a in r["incidencias"]]
+        _tabla_pdf(pdf, ["No. de control", "Alumno", "Grupo", "Incidencia", "Entrada", "Salida"], filas,
+                   [30, 90, 20, 50, 26, 26], ["L", "L", "L", "L", "C", "C"])
+    else:
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(0, 6, _latin1("Sin retardos, salidas anticipadas ni faltas."), new_x="LMARGIN", new_y="NEXT")
+
+    if r["sin_registro"]:
+        pdf.ln(5)
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.cell(0, 7, _latin1(f"Sin registro ({len(r['sin_registro'])})"), new_x="LMARGIN", new_y="NEXT")
+        filas = [[a["matricula"], a["nombre_completo"], a["grupo"]] for a in r["sin_registro"]]
+        _tabla_pdf(pdf, ["No. de control", "Alumno", "Grupo"], filas, [30, 90, 20], ["L", "L", "L"])
+
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "", 8.5)
+    avisos = " · ".join(f"{k} {v}" for k, v in sorted(r["avisos"].items())) or "ninguno"
+    pdf.cell(0, 6, _latin1(f"Avisos de WhatsApp a tutores ese día: {avisos}."), new_x="LMARGIN", new_y="NEXT")
+    return bytes(pdf.output())
+
+
+def excel_cierre(r):
+    wb = Workbook()
+    titulo, subtitulo = "Cierre del día", _subtitulo_cierre(r)
+
+    ws = wb.active
+    ws.title = "Por grupo"
+    enc = ["Grupo", "Carrera", "Con clase", "Puntual", "Retardo", "Falta", "Falta justificada", "Salida anticipada", "Sin registro", "% asistencia"]
+    _hoja(ws, titulo, subtitulo, enc, _filas_grupos_cierre(r, como_numero=True), [10, 28, 11, 11, 11, 11, 17, 18, 13, 14])
+
+    ws_inc = wb.create_sheet(title="Incidencias")
+    filas = [[a["matricula"], a["nombre_completo"], a["grupo"], a["estatus"], hhmm(a["hora_entrada"]), hhmm(a["hora_salida"])]
+             for a in r["incidencias"]]
+    _hoja(ws_inc, f"{titulo} · Incidencias", subtitulo, ["No. de control", "Alumno", "Grupo", "Incidencia", "Entrada", "Salida"],
+          filas, [16, 34, 10, 20, 11, 11], colorear_col={4})
+
+    if r["sin_registro"]:
+        ws_sin = wb.create_sheet(title="Sin registro")
+        filas = [[a["matricula"], a["nombre_completo"], a["grupo"]] for a in r["sin_registro"]]
+        _hoja(ws_sin, f"{titulo} · Sin registro", subtitulo, ["No. de control", "Alumno", "Grupo"], filas, [16, 34, 10])
+
+    salida = BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
