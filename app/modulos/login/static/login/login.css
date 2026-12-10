@@ -1,0 +1,28 @@
+/* app/modulos/login/static/login/login.css  —  Equipo E1
+   Solo acomodo. Los colores, tamaños y espacios salen de estilo.css (variables). Prefijo: login-  */
+.login-caja { max-width: 400px; width: 100%; margin: var(--espacio-6) auto; display: flex; flex-direction: column; gap: var(--espacio-4); }
+.login-form { display: flex; flex-direction: column; gap: var(--espacio-4); }
+.login-boton { width: 100%; justify-content: center; }
+.login-dev { border-top: 1px solid var(--borde); padding-top: var(--espacio-4); }
+
+/* Panel del personal */
+.login-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
+.login-fecha { display: flex; align-items: flex-end; gap: var(--espacio-3); }
+.login-indicadores { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--espacio-4); }
+.login-desliza { overflow-x: auto; border-radius: var(--radio-grande); }
+
+/* Alumno y padre: pensado para celular (una columna, 480 px máximo) */
+.login-movil { max-width: 480px; display: flex; flex-direction: column; gap: var(--espacio-4); }
+.login-conteo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--espacio-3); }
+.login-conteo-item { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-2); padding: var(--espacio-3); }
+.login-renglones { list-style: none; margin: 0; padding: 0; }
+.login-renglon { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-3);
+                 padding: var(--espacio-3) var(--espacio-4); border-bottom: 1px solid var(--borde); }
+.login-renglon:last-child { border-bottom: none; }
+.login-hijo { display: flex; justify-content: space-between; align-items: center; gap: var(--espacio-3); color: var(--tinta); text-decoration: none; }
+.login-hijo:hover { border-color: var(--guinda-600); }
+.login-hijo-estatus { display: flex; flex-direction: column; align-items: flex-end; gap: var(--espacio-1); }
+
+@media (max-width: 720px) {
+  .login-indicadores { grid-template-columns: repeat(2, 1fr); }
+}

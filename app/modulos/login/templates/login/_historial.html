@@ -1,0 +1,30 @@
+{#  app/modulos/login/templates/login/_historial.html  —  Equipo E1 · fragmento compartido
+    Lo usan mi_asistencia.html y historial_hijo.html con {% include "login/_historial.html" %}.
+    Recibe: alumno (datos_alumno), conteo ({"Puntual": 3, ...}) e historial (historial_alumno).          #}
+<div class="tarjeta">
+  <div class="titulo-2">{{ alumno.nombre }} {{ alumno.apellidos }}</div>
+  <div class="chico">No. de control {{ alumno.matricula }} · Grupo {{ alumno.grupo }} · {{ alumno.carrera }} · {{ alumno.turno }}</div>
+</div>
+
+<div class="login-conteo">
+  {% for e in ESTATUS %}
+  <div class="tarjeta login-conteo-item"><span class="insignia {{ INSIGNIA[e] }}">{{ e }}</span><strong>{{ conteo.get(e, 0) }}</strong></div>
+  {% endfor %}
+</div>
+
+<h2 class="titulo-2">Historial de asistencia</h2>
+{% if historial %}
+<ul class="tarjeta login-renglones">
+  {% for h in historial %}
+  <li class="login-renglon">
+    <div>
+      <strong>{{ h.fecha.strftime('%d/%m/%Y') }}</strong>
+      <div class="chico">{% if h.hora_entrada is not none %}Entrada {{ hhmm(h.hora_entrada) }} · Salida {{ hhmm(h.hora_salida) }}{% else %}Sin entrada{% endif %}</div>
+    </div>
+    <span class="insignia {{ INSIGNIA[h.estatus] }}">{{ h.estatus }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="alerta alerta-info">Todavía no hay registros de asistencia.</div>
+{% endif %}

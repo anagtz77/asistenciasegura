@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{#  app/modulos/login/templates/login/mi_asistencia.html  —  Equipo E1 · Pantalla 6
+    La ruta mi_asistencia() manda alumno, conteo e historial (alumno = None si la cuenta no tiene alumno vinculado). #}
+{% block titulo %}Mi asistencia{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('login.static', filename='login/login.css') }}">{% endblock %}
+{% block contenido %}
+<div class="login-movil">
+  <div>
+    <div class="rotulo-sec">Alumno</div>
+    <h1 class="display">Mi asistencia</h1>
+  </div>
+  {% if alumno %}
+    {% include "login/_historial.html" %}
+  {% else %}
+    <div class="alerta alerta-aviso">Esta cuenta no tiene un alumno vinculado. Acuda a Control Escolar.</div>
+  {% endif %}
+</div>
+{% endblock %}

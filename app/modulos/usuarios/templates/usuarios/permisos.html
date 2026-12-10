@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{#  app/modulos/usuarios/templates/usuarios/permisos.html  —  Equipo E6 · Pantalla 17
+    La ruta permisos() manda roles (ROLES) y matriz (matriz_para_tabla()).                     #}
+{% block titulo %}Matriz de permisos{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('usuarios.static', filename='usuarios/usuarios.css') }}">{% endblock %}
+{% block contenido %}
+<div class="usuarios-encabezado">
+  <div>
+    <div class="rotulo-sec">Usuarios y roles</div>
+    <h1 class="display">Matriz de permisos</h1>
+  </div>
+  <a class="btn btn-secundario" href="{{ url_for('usuarios.index') }}">Volver a cuentas</a>
+</div>
+<div class="alerta alerta-info">Esta tabla es informativa. Cada pantalla se protege en el código de su equipo con
+  <code>@rol_requerido</code>; si un permiso debe cambiar, se pide con un Issue.</div>
+<div class="usuarios-desliza">
+<table class="tabla">
+  <tr><th>Módulo</th><th>Dirección</th><th>Equipo</th>{% for r in roles %}<th class="usuarios-centro">{{ r }}</th>{% endfor %}</tr>
+  {% for m in matriz %}
+  <tr>
+    <td><strong>{{ m.modulo }}</strong></td>
+    <td><code>{{ m.url }}</code></td>
+    <td>{{ m.equipo }}</td>
+    {% for p in m.permisos %}<td class="usuarios-centro">{% if p %}<span class="usuarios-si">Sí</span>{% else %}<span class="usuarios-no">No</span>{% endif %}</td>{% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

@@ -1,10 +1,50 @@
 {% extends "base.html" %}
+{#  app/modulos/login/templates/login/panel.html  —  Equipo E1 · Pantallas 3 y 4 (Administrador y Orientadora)
+    La ruta panel() manda:
+      fecha     -> date del día que se consulta
+      resumen   -> {"Puntual": 30, "Retardo": 4, ...}
+      presentes -> Puntual + Retardo + Salida anticipada
+      avisos    -> número de avisos de WhatsApp enviados ese día
+      registros -> ultimos_registros(): hora_entrada, estatus, origen, matricula, alumno, grupo        #}
 {% block titulo %}Panel{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('login.static', filename='login/login.css') }}">{% endblock %}
 {% block contenido %}
-<div class="rotulo-sec">Equipo E1</div>
-<h1 class="display">Panel principal</h1>
-<div class="tarjeta">
-  <p>Bienvenido, <strong>{{ session.nombre }}</strong>. Su rol es: <strong>{{ session.rol }}</strong>.</p>
-  <p>Panel en construcción (E1).</p>
+<div class="login-encabezado">
+  <div>
+    <div class="rotulo-sec">{{ session.rol }}</div>
+    <h1 class="display">Asistencia del {{ fecha.strftime('%d/%m/%Y') }}</h1>
+  </div>
+  <form method="get" class="login-fecha">
+    <div class="campo"><label for="fecha">Fecha</label><input id="fecha" name="fecha" type="date" value="{{ fecha.isoformat() }}"></div>
+    <button class="btn btn-secundario" type="submit">Ver</button>
+  </form>
 </div>
+
+<div class="login-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Presentes</div><div class="cifra">{{ presentes }}</div><div class="detalle">Puntual, retardo o salida anticipada</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Retardos</div><div class="cifra">{{ resumen.get('Retardo', 0) }}</div><div class="detalle">Después de la tolerancia</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Faltas</div><div class="cifra">{{ resumen.get('Falta', 0) }}</div><div class="detalle">{{ resumen.get('Falta justificada', 0) }} justificada(s) aparte</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Avisos enviados</div><div class="cifra">{{ avisos }}</div><div class="detalle">WhatsApp a padres de familia</div></div>
+</div>
+
+<h2 class="titulo-2">Últimos registros</h2>
+{% if registros %}
+<div class="login-desliza">
+<table class="tabla">
+  <tr><th>Hora</th><th>No. de control</th><th>Alumno</th><th>Grupo</th><th>Estatus</th><th>Origen</th></tr>
+  {% for r in registros %}
+  <tr>
+    <td>{{ hhmm(r.hora_entrada) }}</td>
+    <td>{{ r.matricula }}</td>
+    <td><strong>{{ r.alumno }}</strong></td>
+    <td>{{ r.grupo }}</td>
+    <td><span class="insignia {{ INSIGNIA[r.estatus] }}">{{ r.estatus }}</span></td>
+    <td>{{ r.origen }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<div class="alerta alerta-info">No hay registros de asistencia en esta fecha.</div>
+{% endif %}
 {% endblock %}
