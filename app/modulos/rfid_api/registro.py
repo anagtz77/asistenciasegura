@@ -86,10 +86,15 @@ def registrar_lectura(alumno, origen, carril, identificador):
         avisar(registro["registro_id"])
     return 200, {"ok": True, "accion": "salida", "alumno": nombre, "estatus": estatus, "hora": _hhmm(hora)}
  
-def cerrar_dia(fecha=None):
-    """Pone Falta (origen Sistema) a quien tenía clase y no pasó su credencial. Devuelve cuántas."""
+TURNOS = ("Matutino", "Vespertino")
+
+def cerrar_dia(turno, fecha=None):
+    """Pone Falta (origen Sistema) a quien del TURNO tenía clase y no pasó su credencial. Devuelve cuántas.
+    Se cierra por turno: el matutino a mediodía, el vespertino en la tarde."""
+    if turno not in TURNOS:
+        raise ValueError(f"Turno no válido: {turno!r}")
     fecha = fecha or ahora().date()
-    pendientes = q.alumnos_sin_registro(fecha, fecha.isoweekday())
+    pendientes = q.alumnos_sin_registro(fecha, fecha.isoweekday(), turno)
     for fila in pendientes:
         registro_id = q.insertar_falta(fila["alumno_id"], fila["horario_id"], fecha)
         avisar(registro_id)

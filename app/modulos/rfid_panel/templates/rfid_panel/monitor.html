@@ -16,9 +16,12 @@
   </div>
   <div class="rfid-acciones">
     <a class="btn btn-secundario" href="{{ url_for('rfid_panel.prestamo') }}">Tarjetas de préstamo</a>
-    <form method="post" action="{{ url_for('rfid_api.cerrar_el_dia') }}" data-confirmar="¿Cerrar el día? A quien no pasó su credencial se le registrará Falta y se avisará a su tutor.">
-      <button class="btn btn-peligro" type="submit">Cerrar el día</button>
+    {% for turno in ['Matutino', 'Vespertino'] %}
+    <form method="post" action="{{ url_for('rfid_api.cerrar_el_dia') }}" data-confirmar="¿Cerrar el turno {{ turno }}? A quien de ese turno no pasó su credencial se le registrará Falta y se avisará a su tutor.">
+      <input type="hidden" name="turno" value="{{ turno }}">
+      <button class="btn btn-peligro" type="submit">Cerrar turno {{ turno }}</button>
     </form>
+    {% endfor %}
   </div>
 </div>
 

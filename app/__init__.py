@@ -1,6 +1,6 @@
-# app/__init__.py  🔒  Crea la aplicación y registra los 6 módulos (blueprints)
+# app/__init__.py  🔒  Crea la aplicación y registra los 7 módulos (blueprints)
 # Equipos E1 a E5: carril (firmware/), rfid_api, rfid_panel, alertas y reportes.
-# login y usuarios los programa otro grupo.
+# login y usuarios los programa otro grupo. alumnos lo programa la maestra.
 from flask import Flask, render_template, redirect, url_for, session, abort
  
 from .config import Config
@@ -20,6 +20,7 @@ def create_app():
     from .modulos.alertas.routes import bp as alertas_bp        # E4
     from .modulos.reportes.routes import bp as reportes_bp      # E5
     from .modulos.usuarios.routes import bp as usuarios_bp      # otro grupo
+    from .modulos.alumnos.routes import bp as alumnos_bp        # maestra
  
     app.register_blueprint(login_bp)
     app.register_blueprint(rfid_api_bp, url_prefix="/api")
@@ -27,6 +28,7 @@ def create_app():
     app.register_blueprint(alertas_bp, url_prefix="/alertas")
     app.register_blueprint(reportes_bp, url_prefix="/reportes")
     app.register_blueprint(usuarios_bp, url_prefix="/usuarios")
+    app.register_blueprint(alumnos_bp, url_prefix="/alumnos")
  
     @app.route("/")
     def inicio():

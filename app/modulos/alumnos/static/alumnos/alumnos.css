@@ -1,0 +1,38 @@
+/* app/modulos/alumnos/static/alumnos/alumnos.css  —  Módulo de la maestra: Alumnos
+   Solo acomodo y detalles propios. Colores SIEMPRE con variables de estilo.css. Prefijo: alu-  */
+.alu-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; }
+.alu-acciones, .alu-botones { display: flex; gap: var(--espacio-3); align-items: center; flex-wrap: wrap; }
+.alu-botones { justify-content: flex-end; }
+.alu-indicadores { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-4); }
+.alu-filtros { display: flex; align-items: flex-end; gap: var(--espacio-4); flex-wrap: wrap; background: var(--fondo-200); padding: var(--espacio-4); border-radius: var(--radio-grande); }
+.alu-filtros .campo { min-width: 200px; }
+.alu-filtros .alu-buscar { min-width: 300px; }
+
+/* Tabla (en pantallas angostas se desliza a los lados) */
+.alu-desliza { overflow-x: auto; border-radius: var(--radio-grande); }
+.alu-tabla td:nth-child(2) { min-width: 180px; }
+.alu-clave { font-family: Consolas, "Courier New", monospace; font-size: 13px; }
+.alu-celda-acciones { display: flex; flex-direction: column; align-items: flex-start; white-space: nowrap; }
+.alu-celda-acciones .btn { height: 32px; }
+.alu-peligro { color: var(--peligro); }
+.alu-estado-activo { color: var(--puntual-texto); font-weight: 700; font-size: 13px; }
+.alu-estado-baja { color: var(--tinta-suave); font-weight: 700; font-size: 13px; }
+.alu-fila-baja td { color: var(--tinta-suave); }
+.alu-chip { display: inline-flex; padding: 2px 10px; border-radius: var(--radio-pildora); font: 700 13px/20px var(--font-texto); background: var(--fondo-200); color: var(--tinta); }
+.alu-chip-aviso { background: var(--retardo-fondo); color: var(--retardo-texto); }
+
+/* Formulario de alta y edición */
+.alu-form { display: flex; flex-direction: column; gap: var(--espacio-4); max-width: 760px; }
+.alu-par { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espacio-4); }
+.alu-seccion { border-left: 4px solid var(--guinda-600); padding-left: var(--espacio-3); margin-top: var(--espacio-2); }
+.alu-mayus { text-transform: uppercase; font-family: Consolas, "Courier New", monospace; letter-spacing: .5px; }
+
+/* Importación */
+.alu-pasos { margin: 0; padding-left: 20px; line-height: 1.7; }
+.alu-errores td:first-child { white-space: nowrap; font-weight: 700; }
+.alu-errores ul { margin: 0; padding-left: 18px; }
+
+@media (max-width: 720px) {
+  .alu-indicadores { grid-template-columns: 1fr; }
+  .alu-par { grid-template-columns: 1fr; }
+}

@@ -25,6 +25,7 @@
       {% set rol = session.rol %}
       <a href="{{ url_for('login.panel') }}">Inicio</a>
       {% if rol == 'Administrador' %}
+        <a href="{{ url_for('alumnos.index') }}">Alumnos</a>
         <a href="{{ url_for('rfid_panel.index') }}">Credenciales</a>
       {% endif %}
       {% if rol in ['Administrador', 'Orientadora'] %}

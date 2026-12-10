@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{#  app/modulos/reportes/templates/reportes/cierre.html  —  Equipo E5 · Cierre del día
+    La ruta cierre() manda r = reporte_cierre(fecha, turno, grupo_ids) de armado.py (el MISMO que usan PDF y Excel):
+      r.fecha, r.dia_nombre, r.turno (None = ambos), r.grupo_ids, r.alcance ("Turno Matutino · Grupos 501, 301")
+      r.grupos       -> uno por grupo: grupo_id, grupo, carrera, turno, esperados, presentes, porcentaje,
+                        "Sin registro" y un conteo por estatus (g["Puntual"], g["Retardo"]...)
+      r.totales      -> lo mismo sumado
+      r.incidencias  -> alumnos con Retardo, Salida anticipada, Falta o Falta justificada (ya ordenados)
+      r.sin_registro -> alumnos que tenían clase y no tienen registro ese día
+      r.avisos       -> {"Enviado": 5, "Fallido": 1, ...}
+    es_hoy -> True si el reporte es de hoy (solo hoy se puede cerrar el turno)                                #}
+{% block titulo %}Cierre del día{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('reportes.static', filename='reportes/reportes.css') }}">{% endblock %}
+{% block contenido %}
+{% set args = {'fecha': r.fecha.isoformat(), 'turno': r.turno or '', 'grupo_id': r.grupo_ids} %}
+{% set t = r.totales %}
+<div class="reportes-encabezado">
+  <div>
+    <div class="rotulo-sec">Cierre del día</div>
+    <h1 class="display">{{ r.dia_nombre | capitalize }} {{ r.fecha.strftime('%d/%m/%Y') }}</h1>
+    <div class="chico">{{ r.alcance }} · {{ r.grupos | length }} grupo(s) con clase</div>
+  </div>
+  <div class="reportes-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('reportes.index') }}">Cambiar filtros</a>
+    {% if r.grupos %}
+    <a class="btn btn-secundario" href="{{ url_for('reportes.cierre', formato='excel', **args) }}">Exportar Excel</a>
+    <a class="btn btn-primario" href="{{ url_for('reportes.cierre', formato='pdf', **args) }}">Exportar PDF</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not r.grupos %}
+<div class="alerta alerta-info">Ningún grupo de esos filtros tenía clase ese día.</div>
+{% else %}
+
+{% if r.sin_registro %}
+  {% set pendientes = r.sin_registro | map(attribute='turno') | unique | sort | list %}
+  <div class="alerta alerta-aviso reportes-pendiente">
+    {% if es_hoy %}
+    <span><strong>{{ r.sin_registro | length }} alumno(s) todavía sin registro.</strong>
+      Si ya terminó la hora de entrada, cierre el turno: se les pondrá Falta y se avisará a su tutor.</span>
+    {% if session.rol == 'Administrador' %}
+    <span class="reportes-acciones">
+      {% for turno in pendientes %}
+      <form method="post" action="{{ url_for('rfid_api.cerrar_el_dia') }}"
+            data-confirmar="¿Cerrar el turno {{ turno }}? A quien de ese turno no pasó su credencial se le registrará Falta y se avisará a su tutor.">
+        <input type="hidden" name="turno" value="{{ turno }}">
+        <button class="btn btn-peligro" type="submit">Cerrar turno {{ turno }}</button>
+      </form>
+      {% endfor %}
+    </span>
+    {% endif %}
+    {% else %}
+    <span><strong>Ese día no se cerró el turno:</strong> {{ r.sin_registro | length }} alumno(s) quedaron sin registro (no se les puso Falta).</span>
+    {% endif %}
+  </div>
+{% endif %}
+
+<div class="reportes-indicadores reportes-cinco">
+  <div class="tarjeta indicador"><div class="rotulo">Asistencia</div><div class="cifra">{{ porcentaje(t.porcentaje) }}</div><div class="detalle">{{ t.presentes }} de {{ t.esperados }} con clase</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Puntuales</div><div class="cifra">{{ t['Puntual'] }}</div><div class="detalle">Llegaron a tiempo</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Retardos</div><div class="cifra">{{ t['Retardo'] }}</div><div class="detalle">Llegaron tarde</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Salidas anticipadas</div><div class="cifra">{{ t['Salida anticipada'] }}</div><div class="detalle">Salieron antes de hora</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Inasistencias</div><div class="cifra">{{ t['Falta'] + t['Falta justificada'] }}</div><div class="detalle">{{ t['Falta justificada'] }} justificada(s){% if t['Sin registro'] %} · {{ t['Sin registro'] }} sin registro{% endif %}</div></div>
+</div>
+
+<h2 class="titulo-2">Por grupo</h2>
+<div class="reportes-desliza">
+<table class="tabla reportes-tabla">
+  <tr><th>Grupo</th><th>Carrera</th><th class="reportes-num">Con clase</th>{% for e in ESTATUS %}<th class="reportes-num">{{ e }}</th>{% endfor %}<th class="reportes-num">Sin registro</th><th class="reportes-num">% asistencia</th></tr>
+  {% for g in r.grupos %}
+  <tr>
+    <td><a href="{{ url_for('reportes.grupo', grupo_id=g.grupo_id, desde=r.fecha.isoformat(), hasta=r.fecha.isoformat()) }}"><strong>{{ g.grupo }}</strong></a></td>
+    <td>{{ g.carrera }}{% if not r.turno %} · {{ g.turno }}{% endif %}</td>
+    <td class="reportes-num">{{ g.esperados }}</td>
+    {% for e in ESTATUS %}<td class="reportes-num">{{ g[e] }}</td>{% endfor %}
+    <td class="reportes-num">{{ g['Sin registro'] or '—' }}</td>
+    <td class="reportes-num"><strong>{{ porcentaje(g.porcentaje) }}</strong></td>
+  </tr>
+  {% endfor %}
+  <tr class="reportes-total"><td>Total</td><td></td><td class="reportes-num">{{ t.esperados }}</td>{% for e in ESTATUS %}<td class="reportes-num">{{ t[e] }}</td>{% endfor %}<td class="reportes-num">{{ t['Sin registro'] or '—' }}</td><td class="reportes-num">{{ porcentaje(t.porcentaje) }}</td></tr>
+</table>
+</div>
+
+<h2 class="titulo-2">Incidencias ({{ r.incidencias | length }})</h2>
+{% if r.incidencias %}
+<div class="reportes-desliza">
+<table class="tabla reportes-tabla">
+  <tr><th>No. de control</th><th>Alumno</th><th>Grupo</th><th>Incidencia</th><th class="reportes-num">Entrada</th><th class="reportes-num">Salida</th></tr>
+  {% for a in r.incidencias %}
+  <tr>
+    <td>{{ a.matricula }}</td>
+    <td><a href="{{ url_for('reportes.alumno', alumno_id=a.alumno_id, desde=r.fecha.isoformat(), hasta=r.fecha.isoformat()) }}">{{ a.nombre_completo }}</a></td>
+    <td>{{ a.grupo }}</td>
+    <td><span class="insignia {{ INSIGNIA[a.estatus] }}">{{ a.estatus }}</span></td>
+    <td class="reportes-num">{{ hhmm(a.hora_entrada) }}</td>
+    <td class="reportes-num">{{ hhmm(a.hora_salida) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% else %}
+<div class="alerta alerta-exito">Sin retardos, salidas anticipadas ni faltas.</div>
+{% endif %}
+
+{% if r.sin_registro %}
+<h2 class="titulo-2">Sin registro ({{ r.sin_registro | length }})</h2>
+<p class="chico">Tenían clase y no pasaron su credencial. {{ 'Al cerrar el turno se les pondrá Falta.' if es_hoy }}</p>
+<div class="reportes-desliza">
+<table class="tabla reportes-tabla">
+  <tr><th>No. de control</th><th>Alumno</th><th>Grupo</th></tr>
+  {% for a in r.sin_registro %}<tr><td>{{ a.matricula }}</td><td>{{ a.nombre_completo }}</td><td>{{ a.grupo }}</td></tr>{% endfor %}
+</table>
+</div>
+{% endif %}
+
+<p class="chico">Avisos de WhatsApp a tutores ese día:
+  {% if r.avisos %}{% for estado, total in r.avisos | dictsort %}{{ estado }} {{ total }}{{ ' · ' if not loop.last }}{% endfor %}{% else %}ninguno{% endif %}.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('reportes.static', filename='reportes/confirmar.js') }}"></script>{% endblock %}

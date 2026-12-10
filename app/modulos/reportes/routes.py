@@ -5,10 +5,11 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 from app.comun.auth import rol_requerido
 from app.comun.consultas import INSIGNIA, grupos_con_carrera
 from . import consultas_reportes as q
-from .armado import nombre_archivo, reporte_alumno, reporte_grupo
+from .armado import nombre_archivo, reporte_alumno, reporte_cierre, reporte_grupo
+from app.comun.tiempo import ahora
 from .calculos import ESTATUS, enmascarar, hhmm, texto_porcentaje
-from .exportar import excel_alumno, excel_grupo, pdf_alumno, pdf_grupo
-from .filtros import rango_de_fechas
+from .exportar import excel_alumno, excel_cierre, excel_grupo, pdf_alumno, pdf_cierre, pdf_grupo
+from .filtros import TURNOS, filtros_cierre, rango_de_fechas
 
 bp = Blueprint("reportes", __name__,
                template_folder="templates", static_folder="static",
@@ -46,6 +47,8 @@ def index():
         alumnos=q.alumnos_para_selector(),
         desde=desde.isoformat(),
         hasta=hasta.isoformat(),
+        hoy=hasta.isoformat(),
+        turnos=TURNOS,
     )
 
 
@@ -101,3 +104,26 @@ def alumno():
         return _descargar(contenido, formato, nombre)
 
     return render_template("reportes/alumno.html", r=datos)
+
+
+@bp.route("/cierre")
+@rol_requerido("Administrador", "Orientadora")
+def cierre():
+    """Cierre del día por turno y, si se eligen, solo de algunos grupos."""
+    fecha, turno, grupo_ids, error = filtros_cierre(request.args)
+    if error:
+        flash(error, "error")
+        return redirect(url_for("reportes.index"))
+
+    datos = reporte_cierre(fecha, turno, grupo_ids)
+
+    formato = (request.args.get("formato") or "").lower()
+    if formato in MIME:
+        clave = (turno or "ambos-turnos").lower()
+        nombre = f"cierre_{clave}_{fecha.isoformat()}.{EXTENSION[formato]}"
+        contenido = pdf_cierre(datos) if formato == "pdf" else excel_cierre(datos)
+        return _descargar(contenido, formato, nombre)
+
+    es_hoy = fecha == ahora().date()
+    return render_template("reportes/cierre.html", r=datos, es_hoy=es_hoy)
+

@@ -68,11 +68,13 @@ def alumno_por_prestamo(uid, fecha):
     return db.consultar_uno(sql, (uid, fecha))
 
 
-def alumnos_sin_registro(fecha, dia_semana):
+def alumnos_sin_registro(fecha, dia_semana, turno):
     """
     Busca alumnos activos con horario ese día
     que todavía no tienen registro de asistencia.
     El horario es del GRUPO, no del alumno.
+    Solo los del TURNO que se está cerrando: si no, al cerrar el matutino
+    les pondría Falta a los del vespertino que todavía no llegan.
     """
 
     sql = """
@@ -84,8 +86,11 @@ def alumnos_sin_registro(fecha, dia_semana):
         FROM alumno a
         INNER JOIN horario h
             ON h.grupo_id = a.grupo_id
+        INNER JOIN grupo g
+            ON g.grupo_id = a.grupo_id
         WHERE a.estado = 'Activo'
           AND h.dia_semana = %s
+          AND g.turno = %s
           AND NOT EXISTS (
               SELECT 1
               FROM registro_asistencia r
@@ -93,7 +98,7 @@ def alumnos_sin_registro(fecha, dia_semana):
                 AND r.fecha = %s
           )
     """
-    return db.consultar(sql, (dia_semana, fecha))
+    return db.consultar(sql, (dia_semana, turno, fecha))
 
 
 def insertar_falta(alumno_id, horario_id, fecha):
