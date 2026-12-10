@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{#  app/modulos/alumnos/templates/alumnos/importar.html  —  Módulo de la maestra: Alumnos · Importar
+    La ruta importar() manda:
+      errores -> [{"renglon": 5, "alumno": "...", "mensajes": ["CURP: ...", ...]}] ([] si no hay)
+      total   -> cuántos renglones con datos traía el archivo                                  #}
+{% block titulo %}Importar alumnos{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('alumnos.static', filename='alumnos/alumnos.css') }}">{% endblock %}
+{% block contenido %}
+<div>
+  <div class="rotulo-sec">Control Escolar</div>
+  <h1 class="display">Importar alumnos desde Excel</h1>
+</div>
+
+<div class="tarjeta">
+  <ol class="alu-pasos">
+    <li>Descargue la <a href="{{ url_for('alumnos.plantilla') }}">plantilla de Excel</a> (ya trae la lista de grupos).</li>
+    <li>Llene un alumno por renglón: número de control, nombre, apellidos, CURP, grupo y el nombre y WhatsApp del tutor.</li>
+    <li>Guárdela como .xlsx (también sirve .csv) y súbala aquí.</li>
+  </ol>
+  <p class="chico">Si un solo renglón tiene error no se importa ninguno; abajo aparece la lista de lo que hay que corregir.
+     Los alumnos que ya están registrados se marcan como error, así que no se duplica a nadie.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="tarjeta alu-form">
+  <div class="campo">
+    <label for="archivo">Archivo</label>
+    <input id="archivo" name="archivo" type="file" accept=".xlsx,.csv" required>
+    <span class="ayuda">Máximo 3 MB.</span>
+  </div>
+  <div class="alu-botones">
+    <a class="btn btn-secundario" href="{{ url_for('alumnos.index') }}">Cancelar</a>
+    <button class="btn btn-primario" type="submit">Revisar e importar</button>
+  </div>
+</form>
+
+{% if errores %}
+<h2 class="titulo-2">Renglones por corregir ({{ errores | length }} de {{ total }})</h2>
+<div class="alu-desliza">
+<table class="tabla alu-errores">
+  <tr><th>Renglón</th><th>Alumno</th><th>Qué corregir</th></tr>
+  {% for e in errores %}
+  <tr>
+    <td>{{ e.renglon }}</td>
+    <td>{{ e.alumno }}</td>
+    <td><ul>{% for m in e.mensajes %}<li>{{ m }}</li>{% endfor %}</ul></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endif %}
+{% endblock %}

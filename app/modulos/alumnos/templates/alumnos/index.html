@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{#  app/modulos/alumnos/templates/alumnos/index.html  —  Módulo de la maestra: Alumnos · Lista
+    La ruta index() manda:
+      ind      -> indicadores(): {activos, bajas, sin_credencial}
+      alumnos  -> listar_alumnos(): alumno_id, matricula, nombre, apellidos, curp, estado, grupo,
+                  tutor, telefono_whatsapp, tiene_credencial
+      grupos   -> grupos_con_carrera()
+      estados  -> ("Activo", "Baja")
+      texto, grupo_id, estado -> lo que llegó en los filtros (para dejarlo puesto)
+      telefono -> función que convierte 5215512345678 en 5512345678                          #}
+{% block titulo %}Alumnos{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('alumnos.static', filename='alumnos/alumnos.css') }}">{% endblock %}
+{% block contenido %}
+<div class="alu-encabezado">
+  <div>
+    <div class="rotulo-sec">Control Escolar</div>
+    <h1 class="display">Alumnos</h1>
+  </div>
+  <div class="alu-acciones">
+    <a class="btn btn-secundario" href="{{ url_for('alumnos.importar') }}">Importar desde Excel</a>
+    <a class="btn btn-primario" href="{{ url_for('alumnos.nuevo') }}">Registrar alumno</a>
+  </div>
+</div>
+
+<div class="alu-indicadores">
+  <div class="tarjeta indicador"><div class="rotulo">Activos</div><div class="cifra">{{ ind.activos }}</div><div class="detalle">Inscritos en el plantel</div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Sin credencial</div><div class="cifra">{{ ind.sin_credencial }}</div><div class="detalle"><a href="{{ url_for('rfid_panel.nueva') }}">Darles de alta en Credenciales</a></div></div>
+  <div class="tarjeta indicador"><div class="rotulo">Dados de baja</div><div class="cifra">{{ ind.bajas }}</div><div class="detalle">Se conservan sus asistencias</div></div>
+</div>
+
+<form method="get" class="alu-filtros">
+  <div class="campo alu-buscar"><label for="q">Buscar</label><input id="q" name="q" value="{{ texto }}" placeholder="Nombre, No. de control o CURP"></div>
+  <div class="campo"><label for="grupo_id">Grupo</label>
+    <select id="grupo_id" name="grupo_id"><option value="">Todos</option>
+      {% for g in grupos %}<option value="{{ g.grupo_id }}" {{ 'selected' if g.grupo_id == grupo_id }}>{{ g.clave }} · {{ g.carrera }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label for="estado">Estado</label>
+    <select id="estado" name="estado">
+      {% for e in estados %}<option value="{{ e }}" {{ 'selected' if e == estado }}>{{ e }}</option>{% endfor %}
+      <option value="todos" {{ 'selected' if not estado }}>Todos</option>
+    </select></div>
+  <button class="btn btn-secundario" type="submit">Filtrar</button>
+</form>
+
+{% if alumnos %}
+<div class="alu-desliza">
+<table class="tabla alu-tabla">
+  <tr><th>No. de control</th><th>Alumno</th><th>Grupo</th><th>CURP</th><th>Tutor</th><th>Credencial</th><th>Estado</th><th>Acciones</th></tr>
+  {% for a in alumnos %}
+  <tr class="{{ 'alu-fila-baja' if a.estado == 'Baja' }}">
+    <td>{{ a.matricula }}</td>
+    <td><strong>{{ a.apellidos }} {{ a.nombre }}</strong></td>
+    <td>{{ a.grupo }}</td>
+    <td><code class="alu-clave">{{ a.curp }}</code></td>
+    <td>{% if a.tutor %}{{ a.tutor }}<br><span class="chico">{{ telefono(a.telefono_whatsapp) }}</span>{% else %}<span class="alu-chip alu-chip-aviso">Sin tutor</span>{% endif %}</td>
+    <td>{% if a.tiene_credencial %}<span class="alu-chip">Activa</span>{% else %}—{% endif %}</td>
+    <td><span class="alu-estado-{{ a.estado | lower }}">{{ a.estado }}</span></td>
+    <td><div class="alu-celda-acciones">
+      <a class="btn btn-texto" href="{{ url_for('alumnos.editar', alumno_id=a.alumno_id) }}">Editar</a>
+      <form method="post" action="{{ url_for('alumnos.cambiar_estado', alumno_id=a.alumno_id) }}"
+            data-confirmar="{{ '¿Dar de baja a ' ~ a.nombre ~ ' ' ~ a.apellidos ~ '? Su credencial dejará de abrir el carril.' if a.estado == 'Activo' else '¿Reactivar a ' ~ a.nombre ~ ' ' ~ a.apellidos ~ '?' }}">
+        {% if a.estado == 'Activo' %}
+        <input type="hidden" name="estado" value="Baja"><button class="btn btn-texto alu-peligro" type="submit">Dar de baja</button>
+        {% else %}
+        <input type="hidden" name="estado" value="Activo"><button class="btn btn-texto" type="submit">Reactivar</button>
+        {% endif %}
+      </form>
+    </div></td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+<p class="chico">{{ alumnos | length }} alumno(s).</p>
+{% else %}
+<div class="alerta alerta-info">No hay alumnos con esos filtros.</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('alumnos.static', filename='alumnos/confirmar.js') }}"></script>{% endblock %}

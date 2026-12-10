@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{#  app/modulos/alumnos/templates/alumnos/formulario.html  —  Módulo de la maestra: Alumnos · Alta y edición
+    La MISMA plantilla sirve para registrar y para editar. La ruta manda:
+      modo    -> "nuevo" o "editar"
+      datos   -> matricula (en pantalla: No. de control), nombre, apellidos, curp, grupo_id, tutor_nombre, tutor_telefono ({} la primera vez)
+      errores -> {campo: mensaje} ({} si no hay)
+      alumno  -> solo al editar: alumno_por_id()
+      grupos  -> grupos_con_carrera()                                                          #}
+{% block titulo %}{{ 'Registrar alumno' if modo == 'nuevo' else 'Editar alumno' }}{% endblock %}
+{% block estilos %}<link rel="stylesheet" href="{{ url_for('alumnos.static', filename='alumnos/alumnos.css') }}">{% endblock %}
+{% macro campo(nombre, etiqueta, ayuda, extra='', clase='') %}
+  <div class="campo {{ 'con-error' if errores.get(nombre) }}">
+    <label for="{{ nombre }}">{{ etiqueta }}</label>
+    <input id="{{ nombre }}" name="{{ nombre }}" value="{{ datos.get(nombre, '') }}" class="{{ clase }}" autocomplete="off" required {{ extra | safe }}>
+    <span class="ayuda">{{ errores.get(nombre) or ayuda }}</span>
+  </div>
+{% endmacro %}
+{% block contenido %}
+<div>
+  <div class="rotulo-sec">Control Escolar</div>
+  <h1 class="display">{{ 'Registrar alumno' if modo == 'nuevo' else 'Editar alumno' }}</h1>
+</div>
+
+<form method="post" class="tarjeta alu-form" novalidate>
+  {% if modo == 'editar' and alumno.estado == 'Baja' %}
+  <div class="alerta alerta-aviso">Este alumno está dado de baja. Para reactivarlo use el botón de la lista.</div>
+  {% endif %}
+
+  <div class="titulo-2 alu-seccion">Datos del alumno</div>
+  <div class="alu-par">
+    {{ campo('matricula', 'No. de control', 'De 5 a 20 números o letras.', 'maxlength="20"', 'alu-mayus') }}
+    <div class="campo {{ 'con-error' if errores.get('grupo_id') }}">
+      <label for="grupo_id">Grupo</label>
+      <select id="grupo_id" name="grupo_id" required>
+        <option value="">Seleccione…</option>
+        {% for g in grupos %}<option value="{{ g.grupo_id }}" {{ 'selected' if g.grupo_id == datos.get('grupo_id') }}>{{ g.clave }} · {{ g.carrera }} · {{ g.turno }}</option>{% endfor %}
+      </select>
+      <span class="ayuda">{{ errores.get('grupo_id') or 'El horario del grupo decide si llega puntual o con retardo.' }}</span>
+    </div>
+  </div>
+  <div class="alu-par">
+    {{ campo('nombre', 'Nombre(s)', '', 'maxlength="60"') }}
+    {{ campo('apellidos', 'Apellidos', '', 'maxlength="80"') }}
+  </div>
+  {{ campo('curp', 'CURP', '18 caracteres. Se revisa que no la tenga otro alumno.', 'maxlength="18"', 'alu-mayus') }}
+
+  <div class="titulo-2 alu-seccion">Padre, madre o tutor</div>
+  <div class="alu-par">
+    {{ campo('tutor_nombre', 'Nombre completo', 'Es quien recibe los avisos por WhatsApp.', 'maxlength="120"') }}
+    {{ campo('tutor_telefono', 'WhatsApp', '10 dígitos, sin +52. Si ya es tutor de un hermano, use el mismo número.', 'maxlength="15" inputmode="numeric"') }}
+  </div>
+
+  <div class="alu-botones">
+    <a class="btn btn-secundario" href="{{ url_for('alumnos.index') }}">Cancelar</a>
+    <button class="btn btn-primario" type="submit">{{ 'Registrar' if modo == 'nuevo' else 'Guardar cambios' }}</button>
+  </div>
+</form>
+{% endblock %}
